@@ -23,7 +23,7 @@ int NUMBER_OF_LINES = 3000;
 float BLACK_LINE_INTENSITY = 10.0f;
 float WHITE_LINE_INTENSITY = 10.0f;
 bool DEBUG = false;
-std::string FILE_NAME =  "example.jpg";
+std::string FILE_NAME =  "Chess.jpg";
 std::string FIRST_COLOR = "b"; // b for black w for white
 bool AUTO_SAVE = false;
 //#define MULTITHREAD false
@@ -496,7 +496,10 @@ void ReadJson(){
     WHITE_LINE_INTENSITY = j["white line intensity"];
     FILE_NAME = j["file name"];
     AUTO_SAVE = j["auto save"];
+    ROW_SIZE = j["pixels on one side"];
+    COL_SIZE = j["pixels on one side"];
 
+    file.close();
 }
 
 
@@ -528,6 +531,7 @@ int main(int argc, char *argv[]){
         graybackground[i] = new PIXEL[COL_SIZE];
     }
 
+
     Fill_graybackground(graybackground);
     // az eredeti kep megtoltese fekete feher ertekekkel
     Fill_Pixels(OriginalPicture); // megolti a matrixot az eredeti kep pixeleivel
@@ -538,6 +542,7 @@ int main(int argc, char *argv[]){
     NAIL starter = Nails[STARTER_NAIL]; // starter nail init
     NAIL cur_nail = starter; // eppen aktualis nail (default a starter nail)
     NAIL prev_nail = cur_nail;
+
 
 
 
@@ -553,15 +558,14 @@ int main(int argc, char *argv[]){
         std::cout<<"|2| Load settings from config file\n";
         std::cout<<"|3| Start drawing\n";
         std::cout<<"|4| Help\n";
-        std::cout<<"|5| Exit\n";
+        std::cout<<"|5| Exit"<<std::endl;
         std::cin>>option1;
-
         switch(option1){
             //settings
             case 1: {
                 int option2 = 0;
                 while(option2 !=4){
-                    UI_ClearTerminal();
+                    //UI_ClearTerminal();
                     std::cout<<"|1| Set the number of connections (recomended: 1-15000)\n";
                     std::cout<<"|2| Set the ratio of black and white lines\n";
                     std::cout<<"|3| Set the first color\n";
@@ -595,7 +599,23 @@ int main(int argc, char *argv[]){
             }
             case 2: {
                 UI_ClearTerminal();
-                std::cout<<"Load from config.yaml was succesfull";
+                std::cout<<"Loading from JSON file....\n";
+                std::cout<<"\n";
+                ReadJson();
+                std::cout<<"Loaded config:\n";
+                std::cout<<"\n";
+                std::cout<<"Number of lines: "<<NUMBER_OF_LINES<<"\n";
+                std::cout<<"Ratio of black to white lines: "<<RATIO<<"\n";
+                std::cout<<"First color: "<<FIRST_COLOR<<"\n";
+                std::cout<<"Black line intensity: "<<BLACK_LINE_INTENSITY<<"\n";
+                std::cout<<"White Line intensity: "<<WHITE_LINE_INTENSITY<<"\n";
+                std::cout<<"File name: "<<FILE_NAME<<"\n";
+                std::cout<<"Auto save: "<<AUTO_SAVE<<"\n";
+                std::cout<<"Number of pixels on one side: "<<ROW_SIZE<<"\n";
+                std::cout<< "Press enter to continue....";
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                std::cin.get();
+
                 //todo yaml parser beepites
                 break;
             }
@@ -621,6 +641,7 @@ int main(int argc, char *argv[]){
                 break;
             }
             case 5:{
+
                 break;
             }
         }
