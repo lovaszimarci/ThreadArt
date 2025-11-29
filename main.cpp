@@ -11,23 +11,24 @@
 #include <math.h>
 #include <bits/stdc++.h>
 #include <utility>
-#define ROW_SIZE 500
-#define COL_SIZE 500
-#define STARTER_NAIL 0
-#define RATIO 0.85 // the ratio of black line compared to the number of all lines
-#define NUMBER_OF_LINES 3000
-#define BLACK_LINE_INTENSITY 10.0f
-#define WHITE_LINE_INTENSITY 10.0f
-#define DEBUG true
-#define FILE_NAME "Chess.jpg"
-#define FIRST_COLOR 'b' // b for black w for white
+
+
+int ROW_SIZE = 250;
+int COL_SIZE = 250;
+int STARTER_NAIL = 0;
+float RATIO = 0.85; // the ratio of black line compared to the number of all lines
+int NUMBER_OF_LINES = 3000;
+float BLACK_LINE_INTENSITY = 10.0f;
+float WHITE_LINE_INTENSITY = 10.0f;
+bool DEBUG = false;
+std::string FILE_NAME =  "Chess.jpg";
+char FIRST_COLOR = 'b'; // b for black w for white
 //#define MULTITHREAD false
 
 
 //global variables for display
 cimg_library::CImg<unsigned char>disp_img(COL_SIZE,ROW_SIZE,1,1,0);
 cimg_library::CImgDisplay display(disp_img,"Live view");
-
 
 
 struct PIXEL{
@@ -146,11 +147,14 @@ void SHOW(PIXEL**& Picture){
 
             if(DEBUG == false){
                 // 1080 x 1080 pixel save
-                cimg_library::CImg<unsigned char> resized_default_save = gray_img.get_resize(1080,1080);
+                cimg_library::CImg<unsigned char> resized_default_save = gray_img.get_resize(1000,1000);
                 resized_default_save.save("output.jpg");
             }
         }
 }
+
+
+
 
 
 //matrix elrend
@@ -213,7 +217,7 @@ void Fill_Created_Picutre(PIXEL**& CreatedPicture_P){
 void Fill_Pixels(PIXEL**& OriginalPicture_P){
 
     //kep beolvasas
-    cimg_library::CImg<unsigned char> img(FILE_NAME);
+    cimg_library::CImg<unsigned char> img(FILE_NAME.c_str());
 
     // atmeretezes 200x200 pixelre
     img.resize(ROW_SIZE,COL_SIZE);
@@ -474,7 +478,9 @@ void CalculateWhiteLines(
         }
     }
 
-
+void UI_ClearTerminal(){
+    std::cout << "\033[2J\033[H";
+}
 
 
 
@@ -522,13 +528,86 @@ int main(int argc, char *argv[]){
     //black lines 75% of the whole picture
     float black_lines = NUMBER_OF_LINES * RATIO;
 
-    if(FIRST_COLOR == 'b'){
-        CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
-        CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
-    }
-    else{
-        CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
-        CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+
+    int option1 = 0;
+    while(option1 != 5){
+        UI_ClearTerminal();
+        std::cout<<"Choose an option:\n";
+        std::cout<<"|1| Options\n";
+        std::cout<<"|2| Load settings from config file\n";
+        std::cout<<"|3| Start drawing\n";
+        std::cout<<"|4| Help\n";
+        std::cout<<"|5| Exit\n";
+        std::cin>>option1;
+
+        switch(option1){
+            //settings
+            case 1: {
+                int option2 = 0;
+                while(option2 !=4){
+                    UI_ClearTerminal();
+                    std::cout<<"|1| Set the number of connections (recomended: 1-15000)\n";
+                    std::cout<<"|2| Set the ratio of black and white lines\n";
+                    std::cout<<"|3| Set the first color\n";
+                    std::cout<<"|4| Return\n";
+                    std::cin>>option2;
+
+                    switch(option2){
+                        case 1:
+                            UI_ClearTerminal();
+                            std::cout<<"Please set a value: ";
+                            std::cin>>NUMBER_OF_LINES;
+                            // todod confirm message
+                            break;
+                        case 2:
+                            UI_ClearTerminal();
+                            std::cout<<"Please set a ratio(e.g:0.7): ";
+                            std::cin>>RATIO;
+                            // todod confirm message
+                            break;
+                        case 3:
+                            UI_ClearTerminal();
+                            std::cout<<"Please set the first color to be aplied('b' or 'w', black or white): ";
+                            std::cin>>FIRST_COLOR;
+                            // todod confirm message
+                            break;
+                        case 4:
+                            break;
+                    }
+                }
+                break;
+            }
+            case 2: {
+                UI_ClearTerminal();
+                std::cout<<"Load from config.yaml was succesfull";
+                //todo yaml parser beepites
+                break;
+            }
+            case 3:{
+                UI_ClearTerminal();
+                //todo progress bar
+                //todod function input megcsinalasa calculate inputra
+                // todod valami megerosito szoveg
+                if(FIRST_COLOR == 'b'){
+                    CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+                    CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+                }
+                else{
+                    CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+                    CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+                }
+                break;
+            }
+            case 4:{
+                UI_ClearTerminal();
+                std::cout<<"help your selfe for now";
+                //todo valami help leirast, man szeru dolgot
+                break;
+            }
+            case 5:{
+                break;
+            }
+        }
     }
 
 
