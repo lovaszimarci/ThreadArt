@@ -1,10 +1,12 @@
 #include "CImg.h"
+#include "json.hpp"
 #include <X11/X.h>
 #include <algorithm>
 #include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <vector>
@@ -21,8 +23,9 @@ int NUMBER_OF_LINES = 3000;
 float BLACK_LINE_INTENSITY = 10.0f;
 float WHITE_LINE_INTENSITY = 10.0f;
 bool DEBUG = false;
-std::string FILE_NAME =  "Chess.jpg";
-char FIRST_COLOR = 'b'; // b for black w for white
+std::string FILE_NAME =  "example.jpg";
+std::string FIRST_COLOR = "b"; // b for black w for white
+bool AUTO_SAVE = false;
 //#define MULTITHREAD false
 
 
@@ -152,8 +155,6 @@ void SHOW(PIXEL**& Picture){
             }
         }
 }
-
-
 
 
 
@@ -483,6 +484,21 @@ void UI_ClearTerminal(){
 }
 
 
+void ReadJson(){
+    std::ifstream file("config.json");
+    nlohmann::json j;
+    file>>j;
+
+    NUMBER_OF_LINES = j["number of lines"];
+    RATIO = j["ratio of black and white lines"];
+    FIRST_COLOR = j["first color"];
+    BLACK_LINE_INTENSITY = j["black line intensity"];
+    WHITE_LINE_INTENSITY = j["white line intensity"];
+    FILE_NAME = j["file name"];
+    AUTO_SAVE = j["auto save"];
+
+}
+
 
 int main(int argc, char *argv[]){
 
@@ -588,7 +604,7 @@ int main(int argc, char *argv[]){
                 //todo progress bar
                 //todod function input megcsinalasa calculate inputra
                 // todod valami megerosito szoveg
-                if(FIRST_COLOR == 'b'){
+                if(FIRST_COLOR == "b"){
                     CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
                     CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
                 }
@@ -611,7 +627,6 @@ int main(int argc, char *argv[]){
     }
 
 
-    //SHOW(graybackground);
     SHOW(CreatedPicture);
 
     //FREEE THE SLAVEEEES
