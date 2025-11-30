@@ -13,7 +13,7 @@
 #include <math.h>
 #include <bits/stdc++.h>
 #include <utility>
-
+#include <pthread.h>
 
 int ROW_SIZE = 500;
 int COL_SIZE = 500;
@@ -503,53 +503,44 @@ void ReadJson(){
     file.close();
 }
 
+// fgv parameterk a kulon szalhoz
+struct ThreadArgs {
+    NAIL* starter;
+    NAIL* cur_nail;
+    NAIL* prev_nail;
+    std::vector<PIXEL>* Originalline;
+    std::vector<PIXEL>* CreatedLine;
+    std::vector<NAIL>* Nails;
+    PIXEL** OriginalPicture;
+    PIXEL** CreatedPicture;
+    float* black_lines;
+    cimg_library::CImgDisplay* display;
+};
+
+
+// thread wrapper function
+void* Thread_Draw(void* arg){
+    ThreadArgs* a = static_cast<ThreadArgs*>(arg);
+    // call in order depending on FIRST_COLOR
+    if(FIRST_COLOR == "b"){
+        CalculateBlackLines(*a->starter, *a->cur_nail, *a->prev_nail,
+                            *a->Originalline, *a->Nails, *a->CreatedLine,
+                            a->OriginalPicture, a->CreatedPicture, *a->black_lines, *a->display);
+        CalculateWhiteLines(*a->starter, *a->cur_nail, *a->prev_nail,
+                            *a->Originalline, *a->Nails, *a->CreatedLine,
+                            a->OriginalPicture, a->CreatedPicture, *a->black_lines, *a->display);
+    } else {
+        CalculateWhiteLines(*a->starter, *a->cur_nail, *a->prev_nail,
+                            *a->Originalline, *a->Nails, *a->CreatedLine,
+                            a->OriginalPicture, a->CreatedPicture, *a->black_lines, *a->display);
+        CalculateBlackLines(*a->starter, *a->cur_nail, *a->prev_nail,
+                            *a->Originalline, *a->Nails, *a->CreatedLine,
+                            a->OriginalPicture, a->CreatedPicture, *a->black_lines, *a->display);
+    }
+    return nullptr;
+}
 
 int main(int argc, char *argv[]){
-
-    std::vector<PIXEL> Originalline;
-    std::vector<PIXEL> CreatedLine;
-    std::vector<NAIL> Nails(COL_SIZE*4);
-
-    PIXEL** PixelList = new PIXEL*[ROW_SIZE];
-    for(int i = 0; i < ROW_SIZE; i ++){
-        PixelList[i] = new PIXEL[COL_SIZE];
-    }
-
-    //az eredeti kep pixelei matrixos formaban
-    PIXEL** OriginalPicture = new PIXEL*[ROW_SIZE];
-    for(int i = 0; i < ROW_SIZE; i++){
-        OriginalPicture[i] = new PIXEL[COL_SIZE];
-    }
-
-    // a vonallal kitoltott kep pixelei matrix formaban
-    PIXEL** CreatedPicture = new PIXEL*[ROW_SIZE];
-    for(int i = 0; i < ROW_SIZE; i++){
-        CreatedPicture[i] = new PIXEL[COL_SIZE];
-    }
-
-    PIXEL** graybackground = new PIXEL*[ROW_SIZE];
-    for(int i = 0; i < ROW_SIZE; i++){
-        graybackground[i] = new PIXEL[COL_SIZE];
-    }
-
-
-    Fill_graybackground(graybackground);
-    // az eredeti kep megtoltese fekete feher ertekekkel
-    Fill_Pixels(OriginalPicture); // megolti a matrixot az eredeti kep pixeleivel
-    Fill_Created_Picutre(CreatedPicture); // megtolti feherrel a krealt kepet
-    Fill_Nails(Nails, CreatedPicture); // szogek init ---> fill nails
-
-
-    NAIL starter = Nails[STARTER_NAIL]; // starter nail init
-    NAIL cur_nail = starter; // eppen aktualis nail (default a starter nail)
-    NAIL prev_nail = cur_nail;
-
-
-
-
-    //black lines 75% of the whole picture
-    float black_lines = NUMBER_OF_LINES * RATIO;
-
 
 
     int option1 = 0;
@@ -633,22 +624,92 @@ int main(int argc, char *argv[]){
             case 3:{
                 UI_ClearTerminal();
                 cimg_library::CImgDisplay display(disp_img,"Live view");
+
+
+
+                std::vector<PIXEL> Originalline;
+                std::vector<PIXEL> CreatedLine;
+                std::vector<NAIL> Nails(COL_SIZE*4);
+
+                PIXEL** PixelList = new PIXEL*[ROW_SIZE];
+                for(int i = 0; i < ROW_SIZE; i ++){
+                    PixelList[i] = new PIXEL[COL_SIZE];
+                }
+
+                //az eredeti kep pixelei matrixos formaban
+                PIXEL** OriginalPicture = new PIXEL*[ROW_SIZE];
+                for(int i = 0; i < ROW_SIZE; i++){
+                    OriginalPicture[i] = new PIXEL[COL_SIZE];
+                }
+
+                // a vonallal kitoltott kep pixelei matrix formaban
+                PIXEL** CreatedPicture = new PIXEL*[ROW_SIZE];
+                for(int i = 0; i < ROW_SIZE; i++){
+                    CreatedPicture[i] = new PIXEL[COL_SIZE];
+                }
+
+                PIXEL** graybackground = new PIXEL*[ROW_SIZE];
+                for(int i = 0; i < ROW_SIZE; i++){
+                    graybackground[i] = new PIXEL[COL_SIZE];
+                }
+
+
+                Fill_graybackground(graybackground);
+                // az eredeti kep megtoltese fekete feher ertekekkel
+                Fill_Pixels(OriginalPicture); // megolti a matrixot az eredeti kep pixeleivel
+                Fill_Created_Picutre(CreatedPicture); // megtolti feherrel a krealt kepet
+                Fill_Nails(Nails, CreatedPicture); // szogek init ---> fill nails
+
+
+                NAIL starter = Nails[STARTER_NAIL]; // starter nail init
+                NAIL cur_nail = starter; // eppen aktualis nail (default a starter nail)
+                NAIL prev_nail = cur_nail;
+
+
+
+
+                //black lines 75% of the whole picture
+                float black_lines = NUMBER_OF_LINES * RATIO;
                 //todo progress bar
                 //todod function input megcsinalasa calculate inputra
                 // todod valami megerosito szoveg
                 std::cout<<"Starting drawing....\n";
-                if(FIRST_COLOR == "b"){
-                    CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines, display);
-                    CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines, display);
-                }
-                else{
-                    CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines, display);
-                    CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines, display);
-                }
+                ThreadArgs args;
+                args.starter = &starter;
+                args.cur_nail = &cur_nail;
+                args.prev_nail = &prev_nail;
+                args.Originalline = &Originalline;
+                args.CreatedLine = &CreatedLine;
+                args.Nails = &Nails;
+                args.OriginalPicture = OriginalPicture;
+                args.CreatedPicture = CreatedPicture;
+                args.black_lines = &black_lines;
+                args.display = &display;
 
+                pthread_t draw_thread;
+                if(pthread_create(&draw_thread, nullptr, Thread_Draw, &args) != 0){
+                    std::cerr << "Failed to create draw thread\n";
+                } else {
+                // wait for it to finish (remove join if you want background execution)
+                    pthread_join(draw_thread, nullptr);
+                }
                 SHOW(CreatedPicture);
                 std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                 std::cin.get();
+
+
+                //FREEE THE SLAVEEEES
+                for(int i = 0 ; i < ROW_SIZE; i++){
+                    delete[] PixelList[i];
+                    delete[] OriginalPicture[i];
+                    delete[] CreatedPicture[i];
+                    delete[] graybackground[i];
+                }
+                delete[] PixelList;
+                delete[] OriginalPicture;
+                delete[] CreatedPicture;
+                delete[] graybackground;
+
                 break;
             }
 
@@ -679,17 +740,6 @@ int main(int argc, char *argv[]){
 
 
 
-    //FREEE THE SLAVEEEES
-    for(int i = 0 ; i < ROW_SIZE; i++){
-        delete[] PixelList[i];
-        delete[] OriginalPicture[i];
-        delete[] CreatedPicture[i];
-        delete[] graybackground[i];
-    }
-    delete[] PixelList;
-    delete[] OriginalPicture;
-    delete[] CreatedPicture;
-    delete[] graybackground;
 
     return 0;
 }
