@@ -15,14 +15,14 @@
 #include <utility>
 
 
-int ROW_SIZE = 250;
-int COL_SIZE = 250;
+int ROW_SIZE = 500;
+int COL_SIZE = 500;
 int STARTER_NAIL = 0;
 float RATIO = 0.85; // the ratio of black line compared to the number of all lines
-int NUMBER_OF_LINES = 3000;
+int NUMBER_OF_LINES =5000;
 float BLACK_LINE_INTENSITY = 10.0f;
 float WHITE_LINE_INTENSITY = 10.0f;
-bool DEBUG = false;
+bool DEBUG = true;
 std::string FILE_NAME =  "Chess.jpg";
 std::string FIRST_COLOR = "b"; // b for black w for white
 bool AUTO_SAVE = false;
@@ -31,7 +31,8 @@ bool AUTO_SAVE = false;
 
 //global variables for display
 cimg_library::CImg<unsigned char>disp_img(COL_SIZE,ROW_SIZE,1,1,0);
-cimg_library::CImgDisplay display(disp_img,"Live view");
+
+
 
 
 struct PIXEL{
@@ -369,7 +370,7 @@ void UpdateDisplay(PIXEL**& Picture_P, cimg_library::CImg<unsigned char>& disp_i
 void CalculateBlackLines(
     NAIL &starter_P, NAIL &cur_nail_P, NAIL &prev_nail_P, std::vector<PIXEL>& Originalline_P,
     std::vector<NAIL>&Nails_P,std::vector<PIXEL>& CreatedLine_P, PIXEL**& OriginalPicture_P,
-    PIXEL**& CreatedPicture_P, float &black_lines_P){
+    PIXEL**& CreatedPicture_P, float &black_lines_P,cimg_library::CImgDisplay& display_P){
 
 
         std::vector<std::pair<float, char>> errors; // vector for the error values
@@ -410,8 +411,8 @@ void CalculateBlackLines(
                 //drawing the line with smallest error to the picture
                 Fill_Lines(cur_nail_P, Nails_P[nail_number_for_errors[index_of_smallest_error]], CreatedLine_P, Originalline_P, OriginalPicture_P, CreatedPicture_P);
                 Draw_Black_Line_To_Picture(CreatedLine_P, CreatedPicture_P);
-                UpdateDisplay(CreatedPicture_P, disp_img, display);
-                cimg_library::cimg::sleep(1);
+                UpdateDisplay(CreatedPicture_P, disp_img, display_P);
+                cimg_library::cimg::wait(1);
                 prev_nail_P = cur_nail_P; // az elozo pont
                 cur_nail_P = Nails_P[nail_number_for_errors[index_of_smallest_error]]; //refressshing the current nail
                 //std::cout<<cur_nail.NailNumber<<" "<<prev_nail.NailNumber<<"\n";
@@ -426,7 +427,7 @@ void CalculateBlackLines(
 void CalculateWhiteLines(
     NAIL &starter_P, NAIL &cur_nail_P, NAIL &prev_nail_P, std::vector<PIXEL>& Originalline_P,
     std::vector<NAIL>&Nails_P,std::vector<PIXEL>& CreatedLine_P, PIXEL**& OriginalPicture_P,
-    PIXEL**& CreatedPicture_P, float &black_lines_P){
+    PIXEL**& CreatedPicture_P, float &black_lines_P, cimg_library::CImgDisplay& display_P){
 
 
         std::vector<std::pair<float, char>> errors; // vector for the error values
@@ -467,8 +468,8 @@ void CalculateWhiteLines(
                 //drawing the line with smallest error to the picture
                 Fill_Lines(cur_nail_P, Nails_P[nail_number_for_errors[index_of_smallest_error]], CreatedLine_P, Originalline_P, OriginalPicture_P, CreatedPicture_P);
                 Draw_White_line_To_Picture(CreatedLine_P, CreatedPicture_P);
-                UpdateDisplay(CreatedPicture_P, disp_img, display);
-                cimg_library::cimg::sleep(1);
+                UpdateDisplay(CreatedPicture_P, disp_img, display_P);
+                cimg_library::cimg::wait(1);
                 prev_nail_P = cur_nail_P; // az elozo pont
                 cur_nail_P = Nails_P[nail_number_for_errors[index_of_smallest_error]]; //refressshing the current nail
                 //std::cout<<cur_nail.NailNumber<<" "<<prev_nail.NailNumber<<"\n";
@@ -550,6 +551,7 @@ int main(int argc, char *argv[]){
     float black_lines = NUMBER_OF_LINES * RATIO;
 
 
+
     int option1 = 0;
     while(option1 != 5){
         UI_ClearTerminal();
@@ -577,18 +579,27 @@ int main(int argc, char *argv[]){
                             UI_ClearTerminal();
                             std::cout<<"Please set a value: ";
                             std::cin>>NUMBER_OF_LINES;
+                            std::cout<<"Value is set, press enter to continue...";
+                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                            std::cin.get();
                             // todod confirm message
                             break;
                         case 2:
                             UI_ClearTerminal();
                             std::cout<<"Please set a ratio(e.g:0.7): ";
                             std::cin>>RATIO;
+                            std::cout<<"Value is set, press enter to continue...";
+                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                            std::cin.get();
                             // todod confirm message
                             break;
                         case 3:
                             UI_ClearTerminal();
                             std::cout<<"Please set the first color to be aplied('b' or 'w', black or white): ";
                             std::cin>>FIRST_COLOR;
+                            std::cout<<"Value is set, press enter to continue...";
+                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                            std::cin.get();
                             // todod confirm message
                             break;
                         case 4:
@@ -621,19 +632,26 @@ int main(int argc, char *argv[]){
             }
             case 3:{
                 UI_ClearTerminal();
+                cimg_library::CImgDisplay display(disp_img,"Live view");
                 //todo progress bar
                 //todod function input megcsinalasa calculate inputra
                 // todod valami megerosito szoveg
+                std::cout<<"Starting drawing....\n";
                 if(FIRST_COLOR == "b"){
-                    CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
-                    CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+                    CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines, display);
+                    CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines, display);
                 }
                 else{
-                    CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
-                    CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+                    CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines, display);
+                    CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines, display);
                 }
+
+                SHOW(CreatedPicture);
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                std::cin.get();
                 break;
             }
+
             case 4:{
                 UI_ClearTerminal();
                 std::cout<<"help your selfe for now";
@@ -648,7 +666,18 @@ int main(int argc, char *argv[]){
     }
 
 
-    SHOW(CreatedPicture);
+    /*
+    if(FIRST_COLOR == "b"){
+        CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+        CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+    }
+    else{
+        CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+        CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
+    }
+    */
+
+
 
     //FREEE THE SLAVEEEES
     for(int i = 0 ; i < ROW_SIZE; i++){
