@@ -720,8 +720,14 @@ int main(int argc, char *argv[]){
                         local_progress = progress;
                         pthread_mutex_unlock(&progress_m);
 
-                        std::cout<<progress<<"%";
-                        UI_ClearTerminal();
+                        int barWidth = 50; // karakterekben
+                        std::cout << "\r[";
+                        int pos = barWidth * local_progress / 100;
+                        for(int i = 0; i < barWidth; ++i){
+                            if(i < pos) std::cout << "=";
+                            else std::cout << " ";
+                        }
+                        std::cout << "] " << local_progress << "%" << std::flush;
                         if(progress >= 99){
                             break;
                         }
@@ -743,12 +749,9 @@ int main(int argc, char *argv[]){
                 delete[] CreatedPicture;
                 delete[] graybackground;
 
+                std::cout<<"\nDrawing finished, press enter to continue....";
                 std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                 std::cin.get();
-
-
-
-
                 break;
             }
 
