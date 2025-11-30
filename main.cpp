@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <unistd.h>
 #include <vector>
 #include <math.h>
 #include <bits/stdc++.h>
@@ -26,12 +27,25 @@ bool DEBUG = true;
 std::string FILE_NAME =  "Chess.jpg";
 std::string FIRST_COLOR = "b"; // b for black w for white
 bool AUTO_SAVE = false;
-//#define MULTITHREAD false
-
 
 //global variables for display
 cimg_library::CImg<unsigned char>disp_img(COL_SIZE,ROW_SIZE,1,1,0);
 
+
+
+
+
+//progres bar mutex
+int progress = 0;
+pthread_mutex_t progress_m = PTHREAD_MUTEX_INITIALIZER;
+
+void UpdateProgress(int value){
+
+    pthread_mutex_lock(&progress_m);
+    progress = value;
+    pthread_mutex_unlock(&progress_m);
+
+}
 
 
 
@@ -420,6 +434,8 @@ void CalculateBlackLines(
                 CreatedLine_P.clear();
                 errors.clear();// empty the errors and the number for errors
                 nail_number_for_errors.clear(); // empty the nail numbers for errors
+                int percent = (i*100) / NUMBER_OF_LINES;// updating mutex for progress bar
+                UpdateProgress(percent);
             }
 
     }
@@ -477,6 +493,9 @@ void CalculateWhiteLines(
                 CreatedLine_P.clear();
                 errors.clear();// empty the errors and the number for errors
                 nail_number_for_errors.clear(); // empty the nail numbers for errors
+                int percent = ((i+black_lines_P)*100) / NUMBER_OF_LINES; // update mutex for progress bar
+                UpdateProgress(percent);
+
         }
     }
 
@@ -537,8 +556,12 @@ void* Thread_Draw(void* arg){
                             *a->Originalline, *a->Nails, *a->CreatedLine,
                             a->OriginalPicture, a->CreatedPicture, *a->black_lines, *a->display);
     }
+
+
     return nullptr;
 }
+
+
 
 int main(int argc, char *argv[]){
 
@@ -691,14 +714,24 @@ int main(int argc, char *argv[]){
                     std::cerr << "Failed to create draw thread\n";
                 } else {
                 // wait for it to finish (remove join if you want background execution)
+                    int local_progress = 0;
+                    while(true){
+                        pthread_mutex_lock(&progress_m);
+                        local_progress = progress;
+                        pthread_mutex_unlock(&progress_m);
+
+                        std::cout<<progress<<"%";
+                        UI_ClearTerminal();
+                        if(progress >= 99){
+                            break;
+                        }
+                        usleep(100);
+                    }
                     pthread_join(draw_thread, nullptr);
+                    //FREEE THE SLAVEEEES
+
                 }
                 SHOW(CreatedPicture);
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                std::cin.get();
-
-
-                //FREEE THE SLAVEEEES
                 for(int i = 0 ; i < ROW_SIZE; i++){
                     delete[] PixelList[i];
                     delete[] OriginalPicture[i];
@@ -709,6 +742,12 @@ int main(int argc, char *argv[]){
                 delete[] OriginalPicture;
                 delete[] CreatedPicture;
                 delete[] graybackground;
+
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                std::cin.get();
+
+
+
 
                 break;
             }
@@ -725,21 +764,6 @@ int main(int argc, char *argv[]){
             }
         }
     }
-
-
-    /*
-    if(FIRST_COLOR == "b"){
-        CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
-        CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
-    }
-    else{
-        CalculateWhiteLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
-        CalculateBlackLines(starter,cur_nail, prev_nail, Originalline, Nails, CreatedLine, OriginalPicture, CreatedPicture, black_lines);
-    }
-    */
-
-
-
 
     return 0;
 }
