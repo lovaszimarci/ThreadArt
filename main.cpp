@@ -163,9 +163,9 @@ void SHOW(PIXEL**& Picture){
 
         }
 
-            if(DEBUG == false){
+            if(AUTO_SAVE == true){
                 // 1080 x 1080 pixel save
-                cimg_library::CImg<unsigned char> resized_default_save = gray_img.get_resize(1000,1000);
+                cimg_library::CImg<unsigned char> resized_default_save = gray_img.get_resize(ROW_SIZE,COL_SIZE);
                 resized_default_save.save("output.jpg");
             }
         }
@@ -581,11 +581,16 @@ int main(int argc, char *argv[]){
             case 1: {
                 int option2 = 0;
                 while(option2 !=4){
-                    //UI_ClearTerminal();
+                    UI_ClearTerminal();
                     std::cout<<"|1| Set the number of connections (recomended: 1-15000)\n";
                     std::cout<<"|2| Set the ratio of black and white lines\n";
                     std::cout<<"|3| Set the first color\n";
-                    std::cout<<"|4| Return\n";
+                    std::cout<<"|4| Set the number of pixels on each side(e.g 500)\n";
+                    std::cout<<"|5| Set black line intensity\n";
+                    std::cout<<"|6| Set white line intensity\n";
+                    std::cout<<"|7| Set the name of source picture\n";
+                    std::cout<<"|8| Autosave\n";
+                    std::cout<<"|9| Return\n";
                     std::cin>>option2;
 
                     switch(option2){
@@ -610,13 +615,56 @@ int main(int argc, char *argv[]){
                         case 3:
                             UI_ClearTerminal();
                             std::cout<<"Please set the first color to be aplied('b' or 'w', black or white): ";
-                            std::cin>>FIRST_COLOR;
-                            std::cout<<"Value is set, press enter to continue...";
-                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                            std::cin.get();
+
                             // todod confirm message
                             break;
                         case 4:
+                            UI_ClearTerminal();
+                            std::cout<<"Please set the pixel count(e.g:500): ";
+                            std::cin>>ROW_SIZE;
+                            COL_SIZE = ROW_SIZE;
+                            std::cout<<"Value is set, press enter to continue...";
+                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                            std::cin.get();
+                            break;
+                        case 5:
+                            UI_ClearTerminal();
+                            std::cout<<"Please set the black line intensity(e.g 10.0): ";
+                            std::cin>>BLACK_LINE_INTENSITY;
+                            std::cout<<"Value is set, press enter to continue...";
+                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                            std::cin.get();
+                            break;
+                        case 6:
+                            UI_ClearTerminal();
+                            std::cout<<"Please set the white line intensity(e.g 10.0): ";
+                            std::cin>>WHITE_LINE_INTENSITY;
+                            std::cout<<"Value is set, press enter to continue...";
+                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                            std::cin.get();
+                            break;
+                        case 7:
+                            UI_ClearTerminal();
+                            std::cout<<"Please set the name of source picture: ";
+                            std::cin>>FILE_NAME;
+                            std::cout<<"Value is set, press enter to continue...";
+                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                            std::cin.get();
+                            break;
+                        case 8:{
+                            UI_ClearTerminal();
+                            std::string input;
+                            std::cout<<"Please set the auto save option(e.g t/f): ";
+                            std::cin>>input;
+                            if(input == "t" && input == "true" && input == "True" && input == "T" && input == "TRUE"){
+                                AUTO_SAVE = true;
+                            }
+                            else{
+                                AUTO_SAVE = false;
+                            }
+                            break;
+                        }
+                        case 9:
                             break;
                     }
                 }
