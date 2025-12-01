@@ -16,29 +16,35 @@
 #include <utility>
 #include <pthread.h>
 
+
+// ha a felhasznalo nem ad meg kezdo informaciokat akkor default parameterek beallitasa
 int ROW_SIZE = 500;
 int COL_SIZE = 500;
 int STARTER_NAIL = 0;
-float RATIO = 0.85; // the ratio of black line compared to the number of all lines
+float RATIO = 0.85;
 int NUMBER_OF_LINES =5000;
 float BLACK_LINE_INTENSITY = 10.0f;
 float WHITE_LINE_INTENSITY = 10.0f;
-bool DEBUG = true;
 std::string FILE_NAME =  "Chess.jpg";
-std::string FIRST_COLOR = "b"; // b for black w for white
+std::string FIRST_COLOR = "b";
 bool AUTO_SAVE = false;
 
-//global variables for display
+
+
+
+//A CImg display-re egy globális valtozo, ez jeleniti meg a live, frissulo nezetet a kirajzolasnak.
 cimg_library::CImg<unsigned char>disp_img(COL_SIZE,ROW_SIZE,1,1,0);
 
 
 
 
 
-//progres bar mutex
-int progress = 0;
-pthread_mutex_t progress_m = PTHREAD_MUTEX_INITIALIZER;
 
+int progress = 0; // a kirajzolas kozbeni progress bar ertekenek alapja
+pthread_mutex_t progress_m = PTHREAD_MUTEX_INITIALIZER;
+// mivel a kirajzolas kulon thread ezert mutexel van kezelve a progress ertek frissitese es olvasasa
+
+// progress bar ertek frissitesere szolgalo fuggveny, a rajzolo thread foja hasznalni
 void UpdateProgress(int value){
 
     pthread_mutex_lock(&progress_m);
@@ -48,41 +54,60 @@ void UpdateProgress(int value){
 }
 
 
-
+// PIXEL strukt tarolja az informaciokat a kepekben minden pixelrol kulon-kulon
+// index_x ---> a pixelnek az ot tarolo matrixban levo koordinataja (az indexelese a matrixnak)
+// coordinate_x ---> mivel a kesobbiekben hasznalt vonal abrazolo algoritmus egy koordináta rendszerben gondolkodik
+// ezert at kell valtani egy koordinata rendszer koordinatajara
+// pl egy egy 10x10 pixeles kep matrix koordinataja [9][0] (ez a bal legalso pixel) akkor egy kordinata tengelyben ez (0,0)
 struct PIXEL{
 
-    float PIXEL_GrayScale;
+    float PIXEL_GrayScale; // gray scale ertek a pixel sotetsegenek meghatarozasara
     int index_x;
     int index_y;
     int coordinate_x;
     int coordinate_y;
-    //position?
 
 };
 
+
+// az osszekottetesre szolgalo elemek/szogek, a szog elnevezes a valosagban megvalositott mulakotasra utal ahol
+// szogeket kotnek ossze
+// gyakorlatilag a kep szelen szereplo pixelek valnak szogekke, annyi szog lesz ahany pixelesre van allitava a kep megjelenitese
 struct NAIL{
-    int NailNumber;
-    PIXEL p;
+    int NailNumber; // ez az adott szog egyedi azonositoja, a vegen a nail order meghatarozasanal ezek lesznek felhasznalva
+    PIXEL p; // mivel minden szog egy pixel ezert lesz egy pixel erteke is
 
 };
 
 
-
+// matrix koordinata atvaltasa valodi origo kozeppontu koordinatara
 void Index_to_Coordinate(int &row, int& col, PIXEL &p){
     p.coordinate_x = col;
     p.coordinate_y = (ROW_SIZE-1) - row;
 
 }
 
-
+// ez az algoritmus szamitja ki azt hogy melyik vonal behuzasaval ter el legkevesbe a krealt kep az eredeti keptol
+// ez az ertek az error, minel kisebb annal jobb, a rendes behuzasoknal mindig a legkisebb hibaval rendelkezo vonalat huzza be az algoritmus
+// ez a hibaszamitas a fekete vonalak behuzasara lett megkrealva, a testvere a feher vonalak hiba erteket keresi
 std::pair<float,char> Calculate_Error_Black(const std::vector<PIXEL>& original_line_P, const std::vector<PIXEL>& created_line_p) {
 
-    // visszatérő érték a delta error (double), ahol negatív = jó (hiba csökkent)
-    std::pair<float, char> delta_error_black;
+
+    std::pair<float, char> delta_error_black; // itt tárolódik a hiba, float ertek: maga a hiba, char ertek: az adott vonal szine 'b'/'w'
+    // init
     delta_error_black.first = 0.0;
     delta_error_black.second = 'b';
 
-    //sotetitessel valo
+    // az aloritmus rovid mukodese:
+    // o = az eredeti kep egy vonalaban szereplo pixel gray scale erteke
+    // a = a krealt kep egy vonalaban szereplo pixel gray scale erteke (ez a legelejen egy feher negyzet, kesobb valtozik)
+    // a_new = a krealt kep egy vonalaban szereplo pixelt sotetitettuk, igy kaptunk egy uj gray scale erteket, a sotetites erteket a user allitja be
+    // old_err = az eredeti kep pixelenek gray scale erteketol vett elterese a sotetites elotti pixelnek az uj kepbol
+    // new_err = ugyanez a sotetites utan ---> gray scale kisebb, pixel sotetebb
+    // minden error negyzetes hogy felnagyitsa a nagyon nagy hibakat
+
+
+    // az adott vonal minden pixelen szamolunk elterest igy a delta error minden pixel egyeni elteresenek osszege
     size_t n1 = std::min(original_line_P.size(), created_line_p.size());
     for (size_t i = 0; i < n1; ++i) {
 
@@ -90,6 +115,7 @@ std::pair<float,char> Calculate_Error_Black(const std::vector<PIXEL>& original_l
         double a = created_line_p[i].PIXEL_GrayScale;
         double a_new = a - BLACK_LINE_INTENSITY;
 
+        // ha egy pixel elerte a nullat, vagyis teljesen fekete az algoritmus nem sotetiti tovabb
         if (a_new < 0.0){
             a_new = 0.0;
         }
@@ -102,15 +128,15 @@ std::pair<float,char> Calculate_Error_Black(const std::vector<PIXEL>& original_l
     return delta_error_black;
 }
 
+
+// a fent szereplo algoritmus implementacioja feher vonalakra
+// itt hozza adunk a gray scale ertekhez, vagyis feheritjuk az adott pixelt
 std::pair<float,char> Calculate_Error_White( std::vector<PIXEL>& original_line_P, const std::vector<PIXEL>& created_line_p) {
 
-    // visszatérő érték a delta error (double), ahol negatív = jó (hiba csökkent)
     std::pair<float, char> delta_error_white;
     delta_error_white.first = 0.0;
     delta_error_white.second = 'w';
 
-
-    // vilagositassal valo
 
     size_t n2 = std::min(original_line_P.size(), created_line_p.size());
     for (size_t i = 0; i < n2; ++i) {
@@ -119,6 +145,7 @@ std::pair<float,char> Calculate_Error_White( std::vector<PIXEL>& original_line_P
         double a = created_line_p[i].PIXEL_GrayScale;
         double a_new = a + WHITE_LINE_INTENSITY;
 
+        // ha egy pixel elerte a 255, vagyis teljesen feher, akkor az algoritmus nem feheriti tovabb
         if (a_new > 255.0){
             a_new = 255.0;
         }
@@ -133,19 +160,21 @@ std::pair<float,char> Calculate_Error_White( std::vector<PIXEL>& original_line_P
 }
 
 
+// ez mutatja meg a CImg library segitsegevel a kesz kepet
 void SHOW(PIXEL**& Picture){
 
 
         cimg_library::CImg<unsigned char> gray_img(COL_SIZE, ROW_SIZE, 1, 1, 0);
         cimg_forXY(gray_img, x, y) {
+            // koordinatak meg vannak cserelve a mert a CImg nem matrix indexelessel tolti fel a kepet
             gray_img(x, y) = Picture[y][x].PIXEL_GrayScale;
 
         }
 
-        //gray_img.save("blank.jpg");
-
+        // zoom funkcio erteke
         float zoom = 0.0;
 
+        // kesz kep megjelenitese
         cimg_library::CImgDisplay disp(gray_img, "Gray Image");
         while (!disp.is_closed()){
             if(disp.is_resized()){
@@ -163,6 +192,7 @@ void SHOW(PIXEL**& Picture){
 
         }
 
+            // auto save funkcio, ha be van kapcsolva automatikusan ment a kepet, ezt a user allitja be
             if(AUTO_SAVE == true){
                 // 1080 x 1080 pixel save
                 cimg_library::CImg<unsigned char> resized_default_save = gray_img.get_resize(ROW_SIZE,COL_SIZE);
@@ -173,13 +203,16 @@ void SHOW(PIXEL**& Picture){
 
 
 
-//matrix elrend
 
+// A fugveny a kep szelen elhelyezkedo pixelek szogge alakitasaert felel
+// a szogek koncepcioja a szog sctruct definialasanal van leirva
+// a pixeleket mint szogeket egy NAIL vektorba teszi bele a program
 void Fill_Nails(std::vector<NAIL>& nails, PIXEL**& pixels){
 
+    // egyedi azonosito a szogekhez
     int nail_number = 1;
 
-    // bal
+    // a kep ball szelen levo pixelek szogge alakitasa
     for(int i = ROW_SIZE-1;i>=0;i--){
         NAIL n;
         n.p = pixels[i][0];
@@ -187,7 +220,7 @@ void Fill_Nails(std::vector<NAIL>& nails, PIXEL**& pixels){
         nails[nail_number-1] = n;
         nail_number = nail_number + 1;
     }
-    // felso
+    // a kep tetejen levo pixelek szogge alakitasa
     for(int i = 1; i < ROW_SIZE; i ++){
         NAIL n;
         n.p = pixels[0][i];
@@ -196,7 +229,7 @@ void Fill_Nails(std::vector<NAIL>& nails, PIXEL**& pixels){
         nail_number = nail_number + 1;
 
     }
-    // jobb
+    // a kep jobb szelen levo pixelek szogge alakitasa
     for(int i = 1; i < ROW_SIZE; i++){
         NAIL n;
         n.p = pixels[i][ROW_SIZE-1];
@@ -204,7 +237,7 @@ void Fill_Nails(std::vector<NAIL>& nails, PIXEL**& pixels){
         nails[nail_number-1] = n;
         nail_number = nail_number + 1;
     }
-    //also
+    //a kep aljan levo pixelek szogge alakitasa
     for(int i = ROW_SIZE-1; i >= 1; i-- ){
         NAIL n;
         n.p = pixels[ROW_SIZE-1][i];
@@ -215,7 +248,8 @@ void Fill_Nails(std::vector<NAIL>& nails, PIXEL**& pixels){
 }
 
 
-
+// ez a fugveny az init fazis soran feher pixelekkel tolti fel a kepet
+// ez lesz a kiindulo allapot "feher vaszon"
 void Fill_Created_Picutre(PIXEL**& CreatedPicture_P){
 
     for(int r = 0; r < ROW_SIZE; r++){
@@ -230,18 +264,23 @@ void Fill_Created_Picutre(PIXEL**& CreatedPicture_P){
     }
 }
 
+
+
+
+// ez a fuggveny betolti a source kep pixeleit egy matrixba amivel a program a kesobbiekben dolgozik
 void Fill_Pixels(PIXEL**& OriginalPicture_P){
 
     //kep beolvasas
     cimg_library::CImg<unsigned char> img(FILE_NAME.c_str());
 
-    // atmeretezes 200x200 pixelre
+    // kep atmeretezese a felhasznalo altal megadott meretre (kisebb pixel gyorsabban lefut, nagyobb szebb de tobb ido)
     img.resize(ROW_SIZE,COL_SIZE);
 
+    // a source kep szincsatornai
     int channels = img.spectrum();
 
     cimg_forXY(img, x, y) {
-        //alapbol fekete feher kepekre
+        //alapbol fekete feher kepekre nem vegez gray scale ertek kikeverest
             unsigned char val;
             if(channels == 1){
                 val = img(x,y,0,0);
@@ -253,7 +292,7 @@ void Fill_Pixels(PIXEL**& OriginalPicture_P){
                 OriginalPicture_P[y][x] = p;
 
             }
-            // szines kepekre
+            // szines kepekre gray scale erteket elo kell allitani, ehhez egy mar meglevo modszert alakalmaztam ami mar ismert es csak felhasznaltam
             else{
 
             unsigned char r = img(x, y, 0, 0);
@@ -271,57 +310,66 @@ void Fill_Pixels(PIXEL**& OriginalPicture_P){
             OriginalPicture_P[y][x] = p;
             }
     }
-
-        // g++ main.cpp -o gray -O2 -std=c++17 -lpthread -lX11 -lm
-
-           // cimg_library::CImgDisplay disp(gray_img, "Gray Image");
-           // while (!disp.is_closed()) disp.wait();
-
 };
+
+
+
+// ez a fuggveny a Bresenham algoritmus segitsegevel kiszamitja hogy ket szog kozott mely pixelek vannek benne egy vonalban
+// azert ezt az algoritmust hasznaltam mert nem hasznal float szamokat es nagyon gyors nagyobb matrixokon, valamint jol dokumentalt
+// Bresenham mukodese vazlataiban:
+//      Egy egyenes egyenlete leirja az idealis vonalat, ettol a vonaltol valo elterest egy error ertek fogja adni
+//      ameddig az error nem lepi tul az error erteket a vonal nem valtozik, ha tullep az error egy erteket akkor pl feljebb lepunk egy pixelt
+//
+// ez az implementalas negativ meredeksegre is mukodik
 
 void Fill_Lines(NAIL &n1, NAIL &n2, std::vector<PIXEL>&created_line_P,std::vector<PIXEL>&original_line_P,
  PIXEL**& original_picture_P, PIXEL**& created_picture_P){
-    //bresenham algorithm for calculating line between nails
+
+    // jelenlegi x y ertekei a kezdo szognek, itt a koordinata ertekeit nezzuk a matrixnak
     int current_x = n1.p.coordinate_x;
     int current_y = n1.p.coordinate_y;
 
-    //calculating the differene of x y cordinates
+    // az elteres x és y tengely menten a kezdo es vegso szognek
     int dx = std::abs(n2.p.coordinate_x - n1.p.coordinate_x);
     int dy = std::abs(n2.p.coordinate_y - n1.p.coordinate_y);
 
-    //calculating the direction of increment
+    // ez a lejto iranyat hatarozza meg --> -1/1
     int sx = (n1.p.coordinate_x < n2.p.coordinate_x) ? 1:-1;
     int sy = (n1.p.coordinate_y < n2.p.coordinate_y) ? 1:-1;
 
-    //calculating the error ---> this determines when to increment or decrement cordinates in a line
+    // az errror meghatarozasa, itt dol el hogy csusztatni kell-e egy adott iranyba a vonalt
     int err = dx - dy;
+
+
 
     while(true){
 
+        // vonal invalid ertek ellenorzes
         if (current_x < 0 || current_x >= COL_SIZE || current_y < 0 || current_y >= ROW_SIZE) {
             std::cerr << "Out of bounds in Fill_Lines: current_x=" << current_x
             << " current_y=" << current_y << std::endl;
-            break; // vagy return; — így nem szór segfaultot, de jelezed a hibát
+            break;
         }
 
-        //inserting current pixel
+        //az aktualis ertek beillesztese a vonalat megvalosito vectorba
         created_line_P.push_back(created_picture_P[(ROW_SIZE-1) - current_y][current_x]);
         original_line_P.push_back(original_picture_P[(ROW_SIZE-1) - current_y][current_x]);
 
-        //checking if endpoint is reached
+        //elertuk-e a vegpontot
         if(current_x == n2.p.coordinate_x && current_y == n2.p.coordinate_y){
             break;
         }
 
-        int e2 = 2*err; // (multiplying it with 2 to avoid fractions)
+        // 2-vel szorzas azert van benne hogy a tort ertekek el legyen kerulve
+        int e2 = 2*err;
 
-        //adjusting the error and coordinates
-        if(e2> -dy){ // if the error has not grown too negative we can move to x
+        //koordináták változtatása x es y menten
+        if(e2> -dy){ //ha az error nem tul negativ akkor tudunk x iranyba haladni
             err -= dy;
             current_x += sx;
         }
 
-        if(e2 < dx){ // if the error has not grown too positive we can move y
+        if(e2 < dx){ //ha az error nem tul pozitiv akkor tudunk y iranyba menni
             err += dx;
             current_y += sy;
         }
@@ -329,48 +377,37 @@ void Fill_Lines(NAIL &n1, NAIL &n2, std::vector<PIXEL>&created_line_P,std::vecto
 }
 
 
+// ez a fugveny valositja meg a gyakorlati rajzolast fekete vonallal --> sotetit
 void Draw_Black_Line_To_Picture(const std::vector<PIXEL>& line_P, PIXEL**& picture_P) {
+
 
     for(const PIXEL& px : line_P){
         float old_line = picture_P[px.index_x][px.index_y].PIXEL_GrayScale;
+        //sotetites a user altal megadott ertekkel
         float new_line = old_line - BLACK_LINE_INTENSITY;
 
-        // clamp
         if(new_line < 0.0f) new_line = 0.0f;
 
         picture_P[px.index_x][px.index_y].PIXEL_GrayScale = new_line;
-        //graybackground[px.index_x][px.index_y].PIXEL_GrayScale = new_line;
     }
 }
 
+// a fenti fugveny feher vonal rajzolo valtozata --> vilagosit
 void Draw_White_line_To_Picture(const std::vector<PIXEL>& line_P, PIXEL**& picture_P){
     for(const PIXEL& px : line_P){
         float old_line = picture_P[px.index_x][px.index_y].PIXEL_GrayScale;
+        // vilagositas a user altal megadott ertekkel
         float new_line = old_line + WHITE_LINE_INTENSITY;
 
-        // clamp
         if(new_line > 255.0f) new_line = 255.0f;
 
         picture_P[px.index_x][px.index_y].PIXEL_GrayScale = new_line;
-        //graybackground[px.index_x][px.index_y].PIXEL_GrayScale = new_line;
     }
 }
 
 
 
-void Fill_graybackground(PIXEL**& CreatedPicture_P){
-
-    for(int r = 0; r < ROW_SIZE; r++){
-        for(int c = 0; c < COL_SIZE; c++){
-            PIXEL p;
-            p.PIXEL_GrayScale = 127;
-            p.index_x = r;
-            p.index_y = c;
-            Index_to_Coordinate(r, c, p);
-            CreatedPicture_P[r][c] = p;
-        }
-    }
-}
+// A live display frissitesere szolgalo fuggveny, minden vonal behuzasa utan meg van hivva
 
 void UpdateDisplay(PIXEL**& Picture_P, cimg_library::CImg<unsigned char>& disp_img, cimg_library::CImgDisplay& disp){
     cimg_forXY(disp_img, x, y){
@@ -380,33 +417,43 @@ void UpdateDisplay(PIXEL**& Picture_P, cimg_library::CImg<unsigned char>& disp_i
 }
 
 
-
+// ez a fo algoritmusa a programnak, ez szamolja ki hogy melyik vonal legyen behuzva
+// az lesz a kivalasztot vonal amelynek a legkisebb a hiba erteke (ezt reszleteztem a hibaszamolo algoritmus fugvenyenel)
+// a fugveny vazlatos mukodese:
+//      egy adot szogtol kezdve, minden szog kozott megnezi az adott vonalnak a hiba erteket, ezeket egy vectorban tarolja
+//      amelyik szoghoz behuzva a vonalat a legkisebb a hiba ertek oda fogja behuzni a vonalat
+//      ha a vonal be van huzva, a kovetkezo szog amelyhez megnezzuk a tobbi szog kozotti vonalat az elozo lepesben kivalasztott szog lesz
+//      a fugvenynek van annyir memoriaja hogy az elozonek valasztott szoget nem tudja a kovetkezo lepesben valasztani
+//      a fugvenyben a loop annyiszor fog lefutni amennyit beallitott a user
 void CalculateBlackLines(
     NAIL &starter_P, NAIL &cur_nail_P, NAIL &prev_nail_P, std::vector<PIXEL>& Originalline_P,
     std::vector<NAIL>&Nails_P,std::vector<PIXEL>& CreatedLine_P, PIXEL**& OriginalPicture_P,
     PIXEL**& CreatedPicture_P, float &black_lines_P,cimg_library::CImgDisplay& display_P){
 
 
-        std::vector<std::pair<float, char>> errors; // vector for the error values
-        std::vector<int> nail_number_for_errors; // vector for the nail with the error
-        std::pair<float,char> current_error;
+        std::vector<std::pair<float, char>> errors; // vektor a hiba ertekek tarolasara
+        std::vector<int> nail_number_for_errors;  // az adott vonalhoz tartozo szognek az egyedi azonositojat tarolja(nail_number)
+        std::pair<float,char> current_error; // az eppen adott hibat tarolo pair
 
 
-        for(int i = 0; i < black_lines_P; i++){
+        for(int i = 0; i < black_lines_P; i++){ // black lines a user altal van meghatarozva
 
-                for(int j = 0; j < (ROW_SIZE*4)-3; j++){
-                    if(cur_nail_P.p.coordinate_x != Nails_P[j].p.coordinate_x && cur_nail_P.p.coordinate_y != Nails_P[j].p.coordinate_y && Nails_P[j].NailNumber != prev_nail_P.NailNumber){ // checking if the nails are not on the same side of the rectangle
-                        Fill_Lines(cur_nail_P, Nails_P[j], CreatedLine_P, Originalline_P, OriginalPicture_P, CreatedPicture_P); // calculating the error
-                        current_error = Calculate_Error_Black(Originalline_P, CreatedLine_P);
-                        errors.push_back(current_error); // adott vonal errorjanak tarolasa
-                        nail_number_for_errors.push_back(j); // az adott erorrhoz tartozo szog sorszama
-                        Originalline_P.clear();// empty the lines
+                for(int j = 0; j < (ROW_SIZE*4)-3; j++){  //(ROW_SIZE*4)-3 a negyzet indexelese miatt van igy **magic number**
+                    // megnezi hogy a ket szog nem ugyanazon az oldalan van e a negyzetben mert akkor nincs ertelme a vonalnak
+                    if(cur_nail_P.p.coordinate_x != Nails_P[j].p.coordinate_x && cur_nail_P.p.coordinate_y != Nails_P[j].p.coordinate_y && Nails_P[j].NailNumber != prev_nail_P.NailNumber){
+                        Fill_Lines(cur_nail_P, Nails_P[j], CreatedLine_P, Originalline_P, OriginalPicture_P, CreatedPicture_P); // ket szog kozotti vonal kalkulalasa es inicializalasa
+                        current_error = Calculate_Error_Black(Originalline_P, CreatedLine_P); // hiba szamitasa az adott vonalra
+                        errors.push_back(current_error); // jelenlegi error hozzaadasa a sok errorhoz
+                        nail_number_for_errors.push_back(j); // az adott erorrhoz tartozo szog sorszamanak eltarolasa (egyedi azonosito)
+                        // a vonalak kiuritese a kovetkezo vonalnak
+                        Originalline_P.clear();
                         CreatedLine_P.clear();
 
 
                     }
                 }
 
+                // minimum kereso algoritmus
                 std::pair<float,char> smallest_error;
                 smallest_error.first = std::numeric_limits<double>::infinity();
                 int index_of_smallest_error;
@@ -422,23 +469,29 @@ void CalculateBlackLines(
 
 
 
-                //drawing the line with smallest error to the picture
+                //A legkisebb hibaval rendelkezo vonal vegleges kepre iratasa
                 Fill_Lines(cur_nail_P, Nails_P[nail_number_for_errors[index_of_smallest_error]], CreatedLine_P, Originalline_P, OriginalPicture_P, CreatedPicture_P);
                 Draw_Black_Line_To_Picture(CreatedLine_P, CreatedPicture_P);
                 UpdateDisplay(CreatedPicture_P, disp_img, display_P);
                 cimg_library::cimg::wait(1);
-                prev_nail_P = cur_nail_P; // az elozo pont
-                cur_nail_P = Nails_P[nail_number_for_errors[index_of_smallest_error]]; //refressshing the current nail
-                //std::cout<<cur_nail.NailNumber<<" "<<prev_nail.NailNumber<<"\n";
-                Originalline_P.clear();// empty the lines
+                // program emlekezetenek frissitese
+                prev_nail_P = cur_nail_P;
+                cur_nail_P = Nails_P[nail_number_for_errors[index_of_smallest_error]];
+
+                //ertekek visszaalitasa
+                Originalline_P.clear();
                 CreatedLine_P.clear();
-                errors.clear();// empty the errors and the number for errors
-                nail_number_for_errors.clear(); // empty the nail numbers for errors
-                int percent = (i*100) / NUMBER_OF_LINES;// updating mutex for progress bar
+                errors.clear();
+                nail_number_for_errors.clear();
+
+                // a progress bar ertekenek frissitese(mutex hasznalataval)
+                int percent = (i*100) / NUMBER_OF_LINES;
                 UpdateProgress(percent);
             }
 
     }
+
+// az elozo fuggveny parja amely feher vonalakkal kot ossze szogeket, mukodesuk megegyezik
 
 void CalculateWhiteLines(
     NAIL &starter_P, NAIL &cur_nail_P, NAIL &prev_nail_P, std::vector<PIXEL>& Originalline_P,
@@ -446,20 +499,20 @@ void CalculateWhiteLines(
     PIXEL**& CreatedPicture_P, float &black_lines_P, cimg_library::CImgDisplay& display_P){
 
 
-        std::vector<std::pair<float, char>> errors; // vector for the error values
-        std::vector<int> nail_number_for_errors; // vector for the nail with the error
+        std::vector<std::pair<float, char>> errors;
+        std::vector<int> nail_number_for_errors;
         std::pair<float,char> current_error;
 
         float white_lines = NUMBER_OF_LINES - black_lines_P;
         for(int i = 0; i < white_lines; i++){
 
                 for(int j = 0; j < (ROW_SIZE*4)-3; j++){
-                    if(cur_nail_P.p.coordinate_x != Nails_P[j].p.coordinate_x && cur_nail_P.p.coordinate_y != Nails_P[j].p.coordinate_y && Nails_P[j].NailNumber != prev_nail_P.NailNumber){ // checking if the nails are not on the same side of the rectangle
-                        Fill_Lines(cur_nail_P, Nails_P[j], CreatedLine_P, Originalline_P, OriginalPicture_P, CreatedPicture_P); // calculating the error
+                    if(cur_nail_P.p.coordinate_x != Nails_P[j].p.coordinate_x && cur_nail_P.p.coordinate_y != Nails_P[j].p.coordinate_y && Nails_P[j].NailNumber != prev_nail_P.NailNumber){
+                        Fill_Lines(cur_nail_P, Nails_P[j], CreatedLine_P, Originalline_P, OriginalPicture_P, CreatedPicture_P);
                         current_error = Calculate_Error_White(Originalline_P, CreatedLine_P);
-                        errors.push_back(current_error); // adott vonal errorjanak tarolasa
-                        nail_number_for_errors.push_back(j); // az adott erorrhoz tartozo szog sorszama
-                        Originalline_P.clear();// empty the lines
+                        errors.push_back(current_error);
+                        nail_number_for_errors.push_back(j);
+                        Originalline_P.clear();
                         CreatedLine_P.clear();
 
 
@@ -469,7 +522,6 @@ void CalculateWhiteLines(
                 std::pair<float,char> smallest_error;
                 smallest_error.first = std::numeric_limits<double>::infinity();
                 int index_of_smallest_error;
-                //checking the smallest error line
                 for(int k = 0; k < errors.size(); k++){
                     if(errors[k].first < smallest_error.first){
                         smallest_error.first = errors[k].first;
@@ -481,29 +533,33 @@ void CalculateWhiteLines(
 
 
 
-                //drawing the line with smallest error to the picture
+
                 Fill_Lines(cur_nail_P, Nails_P[nail_number_for_errors[index_of_smallest_error]], CreatedLine_P, Originalline_P, OriginalPicture_P, CreatedPicture_P);
                 Draw_White_line_To_Picture(CreatedLine_P, CreatedPicture_P);
                 UpdateDisplay(CreatedPicture_P, disp_img, display_P);
                 cimg_library::cimg::wait(1);
-                prev_nail_P = cur_nail_P; // az elozo pont
-                cur_nail_P = Nails_P[nail_number_for_errors[index_of_smallest_error]]; //refressshing the current nail
-                //std::cout<<cur_nail.NailNumber<<" "<<prev_nail.NailNumber<<"\n";
-                Originalline_P.clear();// empty the lines
+                prev_nail_P = cur_nail_P;
+                cur_nail_P = Nails_P[nail_number_for_errors[index_of_smallest_error]];
+                Originalline_P.clear();
                 CreatedLine_P.clear();
-                errors.clear();// empty the errors and the number for errors
-                nail_number_for_errors.clear(); // empty the nail numbers for errors
-                int percent = ((i+black_lines_P)*100) / NUMBER_OF_LINES; // update mutex for progress bar
+                errors.clear();
+                nail_number_for_errors.clear();
+                int percent = ((i+black_lines_P)*100) / NUMBER_OF_LINES;
                 UpdateProgress(percent);
 
         }
     }
 
+
+
+// ez egy ui fugveny amely torli a terminalban az eddig leirt dolgokat
 void UI_ClearTerminal(){
     std::cout << "\033[2J\033[H";
 }
 
-
+// config fajlt beolvaso fuggveny
+// a config fajl json-nal van leirva, az olvasasat egy header only json feldolgozo libraryval van megoldva
+// library link: https://github.com/nlohmann/json
 void ReadJson(){
     std::ifstream file("config.json");
     nlohmann::json j;
@@ -522,7 +578,8 @@ void ReadJson(){
     file.close();
 }
 
-// fgv parameterk a kulon szalhoz
+// A CalculateBlackLines és CalculateWhiteLines fugvenyek kulon szalon vannak megvalositva a progress bar miatt
+// ez a struct a fugveny prametereinek tarolasahoz van megcsinalva
 struct ThreadArgs {
     NAIL* starter;
     NAIL* cur_nail;
@@ -537,7 +594,7 @@ struct ThreadArgs {
 };
 
 
-// thread wrapper function
+// wrapper fugveny a CalculateBlackLines es CalculateWhiteLines fugvenyekhez
 void* Thread_Draw(void* arg){
     ThreadArgs* a = static_cast<ThreadArgs*>(arg);
     // call in order depending on FIRST_COLOR
@@ -565,6 +622,8 @@ void* Thread_Draw(void* arg){
 
 int main(int argc, char *argv[]){
 
+    // A UI a terminalban van megvalositva, ehhez egy nagyobb switch caset hasznaltam, a programhoz teljesen elegendo
+    // es az en megitelesem szerint nem igenyelt nagyobb guit
 
     int option1 = 0;
     while(option1 != 5){
@@ -601,7 +660,7 @@ int main(int argc, char *argv[]){
                             std::cout<<"Value is set, press enter to continue...";
                             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                             std::cin.get();
-                            // todod confirm message
+
                             break;
                         case 2:
                             UI_ClearTerminal();
@@ -610,7 +669,7 @@ int main(int argc, char *argv[]){
                             std::cout<<"Value is set, press enter to continue...";
                             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                             std::cin.get();
-                            // todod confirm message
+
                             break;
                         case 3:{
                             UI_ClearTerminal();
@@ -711,10 +770,12 @@ int main(int argc, char *argv[]){
                 std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                 std::cin.get();
 
-                //todo yaml parser beepites
                 break;
             }
             case 3:{
+
+                // itt valosul meg a rajzolo resze a programnak
+
                 UI_ClearTerminal();
 
 
@@ -737,15 +798,15 @@ int main(int argc, char *argv[]){
                 }
 
 
-                cimg_library::CImgDisplay display(disp_img,"Live view");
-                std::vector<PIXEL> Originalline;
-                std::vector<PIXEL> CreatedLine;
-                std::vector<NAIL> Nails(COL_SIZE*4);
 
-                PIXEL** PixelList = new PIXEL*[ROW_SIZE];
-                for(int i = 0; i < ROW_SIZE; i ++){
-                    PixelList[i] = new PIXEL[COL_SIZE];
-                }
+                // CImg live displaynek a masik resze itt van deklaralva hogy csak akkor jelenjen meg amikor a rajzolas elindult
+                cimg_library::CImgDisplay display(disp_img,"Live view");
+
+
+                std::vector<PIXEL> Originalline; // az eredeti kepen szereplo vonal definialas
+                std::vector<PIXEL> CreatedLine; // a krealt kepen szereplo vonal definialas
+                std::vector<NAIL> Nails(COL_SIZE*4); // a szogeket tarolo vector definialas
+
 
                 //az eredeti kep pixelei matrixos formaban
                 PIXEL** OriginalPicture = new PIXEL*[ROW_SIZE];
@@ -759,31 +820,26 @@ int main(int argc, char *argv[]){
                     CreatedPicture[i] = new PIXEL[COL_SIZE];
                 }
 
-                PIXEL** graybackground = new PIXEL*[ROW_SIZE];
-                for(int i = 0; i < ROW_SIZE; i++){
-                    graybackground[i] = new PIXEL[COL_SIZE];
-                }
+
+                Fill_Pixels(OriginalPicture); // megolti az eredeti kep matrixat az eredeti kep pixeleivel
+                Fill_Created_Picutre(CreatedPicture); // megtolti feherrel a krealt kep matrixat
+                Fill_Nails(Nails, CreatedPicture); // szogek meghatarozasa es eltarolasa
 
 
-                Fill_graybackground(graybackground);
-                // az eredeti kep megtoltese fekete feher ertekekkel
-                Fill_Pixels(OriginalPicture); // megolti a matrixot az eredeti kep pixeleivel
-                Fill_Created_Picutre(CreatedPicture); // megtolti feherrel a krealt kepet
-                Fill_Nails(Nails, CreatedPicture); // szogek init ---> fill nails
-
-
-                NAIL starter = Nails[STARTER_NAIL]; // starter nail init
+                NAIL starter = Nails[STARTER_NAIL]; // az algoritmus kezdo szogenek meghatarozasa
                 NAIL cur_nail = starter; // eppen aktualis nail (default a starter nail)
                 NAIL prev_nail = cur_nail;
 
 
 
 
-                //black lines 75% of the whole picture
+                // a fekete vonalak mennyisegenek beallitasa, a fekete vonalak a teljes vonalak x szeresenek fekete, a tobbi feher
                 float black_lines = NUMBER_OF_LINES * RATIO;
 
 
                 std::cout<<"\nDrawing in progress....\n";
+
+                // thread struct parametereinek inicializalasa a fuggveny parameterekkel
                 ThreadArgs args;
                 args.starter = &starter;
                 args.cur_nail = &cur_nail;
@@ -796,18 +852,22 @@ int main(int argc, char *argv[]){
                 args.black_lines = &black_lines;
                 args.display = &display;
 
+                // thread letrehozasa
                 pthread_t draw_thread;
                 if(pthread_create(&draw_thread, nullptr, Thread_Draw, &args) != 0){
                     std::cerr << "Failed to create draw thread\n";
                 } else {
-                // wait for it to finish (remove join if you want background execution)
+
+                    // progress bar lokalis valtozoja
                     int local_progress = 0;
                     while(true){
+                        // progress ertek mutexel valo olvasasa
                         pthread_mutex_lock(&progress_m);
                         local_progress = progress;
                         pthread_mutex_unlock(&progress_m);
 
-                        int barWidth = 50; // karakterekben
+                        // progress bar megvalositasa fancy modon
+                        int barWidth = 50;
                         std::cout << "\r[";
                         int pos = barWidth * local_progress / 100;
                         for(int i = 0; i < barWidth; ++i){
@@ -820,21 +880,22 @@ int main(int argc, char *argv[]){
                         }
                         usleep(100);
                     }
+
+                    // szal megvarasa
                     pthread_join(draw_thread, nullptr);
-                    //FREEE THE SLAVEEEES
+
 
                 }
+                //vegso kep abrazolasa
                 SHOW(CreatedPicture);
+
+                //FREEE THE SLAVEEEES
                 for(int i = 0 ; i < ROW_SIZE; i++){
-                    delete[] PixelList[i];
                     delete[] OriginalPicture[i];
                     delete[] CreatedPicture[i];
-                    delete[] graybackground[i];
                 }
-                delete[] PixelList;
                 delete[] OriginalPicture;
                 delete[] CreatedPicture;
-                delete[] graybackground;
 
                 std::cout<<"\nDrawing finished, press enter to continue....";
                 std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
