@@ -612,12 +612,34 @@ int main(int argc, char *argv[]){
                             std::cin.get();
                             // todod confirm message
                             break;
-                        case 3:
+                        case 3:{
                             UI_ClearTerminal();
                             std::cout<<"Please set the first color to be aplied('b' or 'w', black or white): ";
-
-                            // todod confirm message
+                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                            int c = std::cin.get();
+                            while(true){
+                                if(c == 'b'){
+                                    FIRST_COLOR = "b";
+                                    std::cout<<"Value is set, press enter to continue...";
+                                    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                                    std::cin.get();
+                                    break;
+                                }
+                                if(c == 'w'){
+                                    FIRST_COLOR = "w";
+                                    std::cout<<"Value is set, press enter to continue...";
+                                    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                                    std::cin.get();
+                                    break;
+                                }
+                                else{
+                                    std::cout<<"\nPlease enter a valid letter: ";
+                                    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                                    c = std::cin.get();
+                                }
+                            }
                             break;
+                            }
                         case 4:
                             UI_ClearTerminal();
                             std::cout<<"Please set the pixel count(e.g:500): ";
@@ -656,7 +678,7 @@ int main(int argc, char *argv[]){
                             std::string input;
                             std::cout<<"Please set the auto save option(e.g t/f): ";
                             std::cin>>input;
-                            if(input == "t" && input == "true" && input == "True" && input == "T" && input == "TRUE"){
+                            if(input == "t" || input == "true" || input == "True" || input == "T" || input == "TRUE"){
                                 AUTO_SAVE = true;
                             }
                             else{
@@ -694,10 +716,28 @@ int main(int argc, char *argv[]){
             }
             case 3:{
                 UI_ClearTerminal();
+
+
+                std::cout<<"Drawing will start with the following parameter:\n";
+                std::cout<<"\n";
+                std::cout<<"Number of lines: "<<NUMBER_OF_LINES<<"\n";
+                std::cout<<"Ratio of black to white lines: "<<RATIO<<"\n";
+                std::cout<<"First color: "<<FIRST_COLOR<<"\n";
+                std::cout<<"Black line intensity: "<<BLACK_LINE_INTENSITY<<"\n";
+                std::cout<<"White Line intensity: "<<WHITE_LINE_INTENSITY<<"\n";
+                std::cout<<"File name: "<<FILE_NAME<<"\n";
+                std::cout<<"Auto save: "<<AUTO_SAVE<<"\n";
+                std::cout<<"Number of pixels on one side: "<<ROW_SIZE<<"\n\n";
+                std::cout<< "Press enter to start or q to quit ";
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                int c = std::cin.get();
+
+                if(c == 'q'){
+                    break;
+                }
+
+
                 cimg_library::CImgDisplay display(disp_img,"Live view");
-
-
-
                 std::vector<PIXEL> Originalline;
                 std::vector<PIXEL> CreatedLine;
                 std::vector<NAIL> Nails(COL_SIZE*4);
@@ -741,10 +781,9 @@ int main(int argc, char *argv[]){
 
                 //black lines 75% of the whole picture
                 float black_lines = NUMBER_OF_LINES * RATIO;
-                //todo progress bar
-                //todod function input megcsinalasa calculate inputra
-                // todod valami megerosito szoveg
-                std::cout<<"Starting drawing....\n";
+
+
+                std::cout<<"\nDrawing in progress....\n";
                 ThreadArgs args;
                 args.starter = &starter;
                 args.cur_nail = &cur_nail;
@@ -805,8 +844,17 @@ int main(int argc, char *argv[]){
 
             case 4:{
                 UI_ClearTerminal();
-                std::cout<<"help your selfe for now";
-                //todo valami help leirast, man szeru dolgot
+                std::cout<<"HELP FOR FUNCTIONS:\n\n";
+                std::cout<<"NUMBER OF CONNECTIONS: \nIt tels how many connections are there between the nails, e.g.: 10 connections equals to 10 lines (recomended: 6000)\nEvery picture needs different number of connections.\n\n";
+                std::cout<<"RATIO OF WHITE LINES TO BLACK LINES:\nIt tells how much of the total lines is black or white\n";
+                std::cout<<"The value is between 0 and 1. If you set it to 0.85, the 85% of the lines is black and 15% is white\n\n";
+                std::cout<<"FIRST COLOR:\nIt tells the program what is the first color to be aplied.\n";
+                std::cout<<"E.g.: If you choose 'w'(white), the program will lay down white lines first, when finished it continues with the black lines\n\n";
+                std::cout<<"BLACK AND WHITE LINE INTENSITY:\nIt tels the program how dark is one line, or how bright in the case of white lines (recomended: 10.0)\n\n";
+                std::cout<<"NUMBER OF PIXELS ON ONE SIDE:\nThe final image will be a square, so pixels on only one side is needed to be fixed\n\n";
+                std::cout<< "Press enter to continue....";
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                std::cin.get();
                 break;
             }
             case 5:{
