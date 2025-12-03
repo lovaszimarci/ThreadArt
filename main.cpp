@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <ios>
 #include <iostream>
 #include <limits>
 #include <unistd.h>
@@ -15,6 +16,10 @@
 #include <bits/stdc++.h>
 #include <utility>
 #include <pthread.h>
+
+//Compile: g++ main.cpp -o progname -std=c++17 -lpthread -lX11 -lm
+
+
 
 
 // ha a felhasznalo nem ad meg kezdo informaciokat akkor default parameterek beallitasa
@@ -34,8 +39,6 @@ bool AUTO_SAVE = false;
 
 //A CImg display-re egy globális valtozo, ez jeleniti meg a live, frissulo nezetet a kirajzolasnak.
 cimg_library::CImg<unsigned char>disp_img(COL_SIZE,ROW_SIZE,1,1,0);
-
-
 
 
 
@@ -485,7 +488,7 @@ void CalculateBlackLines(
                 nail_number_for_errors.clear();
 
                 // a progress bar ertekenek frissitese(mutex hasznalataval)
-                int percent = (i*100) / NUMBER_OF_LINES;
+                int percent = ((i+1)*100) / NUMBER_OF_LINES;
                 UpdateProgress(percent);
             }
 
@@ -544,9 +547,28 @@ void CalculateWhiteLines(
                 CreatedLine_P.clear();
                 errors.clear();
                 nail_number_for_errors.clear();
-                int percent = ((i+black_lines_P)*100) / NUMBER_OF_LINES;
+                int percent = ((i+black_lines_P+1)*100) / NUMBER_OF_LINES;
                 UpdateProgress(percent);
 
+        }
+    }
+
+
+// Ez a template fuggveny univerzalisan minden adattipusra ellenőrzi a user inputjanak helyesseget
+template <typename T>
+void GetValidInput(T& variable, const std::string& prompt){
+        while(true){
+            std::cout<<prompt;
+            if(std::cin>>variable){
+                //sikerult a beolvasas
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                break;
+            }
+            else{
+                std::cout<<"Error while reading input, please enter a valid value!\n";
+                std::cin.clear();// hiba flag torlese az inputrol
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // hibas input kidobasa
+            }
         }
     }
 
@@ -622,8 +644,7 @@ void* Thread_Draw(void* arg){
 
 int main(int argc, char *argv[]){
 
-    // A UI a terminalban van megvalositva, ehhez egy nagyobb switch caset hasznaltam, a programhoz teljesen elegendo
-    // es az en megitelesem szerint nem igenyelt nagyobb guit
+    // A UI a terminalban van megvalositva, ehhez egy nagyobb switch caset hasznaltam
 
     int option1 = 0;
     while(option1 != 5){
@@ -633,13 +654,24 @@ int main(int argc, char *argv[]){
         std::cout<<"|2| Load settings from config file\n";
         std::cout<<"|3| Start drawing\n";
         std::cout<<"|4| Help\n";
-        std::cout<<"|5| Exit"<<std::endl;
-        std::cin>>option1;
+        std::cout<<"|5| Exit\n";
+
+        std::cout << "Select: ";
+        if (!(std::cin >> option1)) {
+            std::cin.clear();
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            continue; // ha rossz a bemenet ujrakezdjuk a fo ciklust
+        }
+        else{
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        }
+
+
         switch(option1){
             //settings
             case 1: {
                 int option2 = 0;
-                while(option2 !=4){
+                while(option2 !=9){
                     UI_ClearTerminal();
                     std::cout<<"|1| Set the number of connections (recomended: 1-15000)\n";
                     std::cout<<"|2| Set the ratio of black and white lines\n";
@@ -650,93 +682,97 @@ int main(int argc, char *argv[]){
                     std::cout<<"|7| Set the name of source picture\n";
                     std::cout<<"|8| Autosave\n";
                     std::cout<<"|9| Return\n";
-                    std::cin>>option2;
+
+                    std::cout << "Select: ";
+                    if (!(std::cin >> option2)) {
+                        std::cin.clear();
+                        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                        continue;
+                    }
+
 
                     switch(option2){
                         case 1:
-                            UI_ClearTerminal();
-                            std::cout<<"Please set a value: ";
-                            std::cin>>NUMBER_OF_LINES;
-                            std::cout<<"Value is set, press enter to continue...";
-                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                            std::cin.get();
 
+                            UI_ClearTerminal();
+                            GetValidInput(NUMBER_OF_LINES, "Please set a value(int, recomended range: 1-15000): ");
+                            std::cout<<"Value is set, press enter to continue...";
+                            std::cin.get();
                             break;
+
                         case 2:
-                            UI_ClearTerminal();
-                            std::cout<<"Please set a ratio(e.g:0.7): ";
-                            std::cin>>RATIO;
-                            std::cout<<"Value is set, press enter to continue...";
-                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                            std::cin.get();
 
+                            UI_ClearTerminal();
+                            GetValidInput(RATIO,"Please set a ratio(e.g:0.7): " );
+                            std::cout<<"Value is set, press enter to continue...";
+                            std::cin.get();
                             break;
+
                         case 3:{
                             UI_ClearTerminal();
-                            std::cout<<"Please set the first color to be aplied('b' or 'w', black or white): ";
-                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                            int c = std::cin.get();
+                            // Specifikus logika karakter ellenőrzésre
+                            std::string colorInput;
                             while(true){
-                                if(c == 'b'){
-                                    FIRST_COLOR = "b";
-                                    std::cout<<"Value is set, press enter to continue...";
+                                std::cout << "Please set the first color ('b' or 'w'): ";
+                                std::cin >> colorInput;
+
+                                if(colorInput == "b" || colorInput == "w"){
+                                    FIRST_COLOR = colorInput;
+                                    // Buffer takarítás
                                     std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                                    std::cin.get();
                                     break;
-                                }
-                                if(c == 'w'){
-                                    FIRST_COLOR = "w";
-                                    std::cout<<"Value is set, press enter to continue...";
+                                } else {
+                                    std::cout << "Invalid color! Please type 'b' for black or 'w' for white.\n";
+                                    // ha rossz takaritjuk a buffert
+                                    std::cin.clear();
                                     std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                                    std::cin.get();
-                                    break;
-                                }
-                                else{
-                                    std::cout<<"\nPlease enter a valid letter: ";
-                                    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                                    c = std::cin.get();
                                 }
                             }
+                            std::cout<<"Value is set, press enter to continue...";
+                            std::cin.get();
                             break;
-                            }
+
+                        }
                         case 4:
+
                             UI_ClearTerminal();
-                            std::cout<<"Please set the pixel count(e.g:500): ";
-                            std::cin>>ROW_SIZE;
+                            GetValidInput(ROW_SIZE, "Please set the pixel count(e.g:500): ");
                             COL_SIZE = ROW_SIZE;
                             std::cout<<"Value is set, press enter to continue...";
-                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                             std::cin.get();
                             break;
+
                         case 5:
+
                             UI_ClearTerminal();
-                            std::cout<<"Please set the black line intensity(e.g 10.0): ";
-                            std::cin>>BLACK_LINE_INTENSITY;
+                            GetValidInput(BLACK_LINE_INTENSITY, "Please set the black line intensity(e.g 10.0): ");
                             std::cout<<"Value is set, press enter to continue...";
-                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                             std::cin.get();
                             break;
+
                         case 6:
+
                             UI_ClearTerminal();
-                            std::cout<<"Please set the white line intensity(e.g 10.0): ";
-                            std::cin>>WHITE_LINE_INTENSITY;
+                            GetValidInput(WHITE_LINE_INTENSITY, "Please set the white line intensity(e.g 10.0): ");
                             std::cout<<"Value is set, press enter to continue...";
-                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                             std::cin.get();
                             break;
+
                         case 7:
+
                             UI_ClearTerminal();
-                            std::cout<<"Please set the name of source picture: ";
-                            std::cin>>FILE_NAME;
+                            GetValidInput(FILE_NAME, "Please set the name of source picture: ");
                             std::cout<<"Value is set, press enter to continue...";
-                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                             std::cin.get();
                             break;
+
                         case 8:{
                             UI_ClearTerminal();
                             std::string input;
                             std::cout<<"Please set the auto save option(e.g t/f): ";
                             std::cin>>input;
+                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
                             if(input == "t" || input == "true" || input == "True" || input == "T" || input == "TRUE"){
                                 AUTO_SAVE = true;
                             }
@@ -777,8 +813,6 @@ int main(int argc, char *argv[]){
                 // itt valosul meg a rajzolo resze a programnak
 
                 UI_ClearTerminal();
-
-
                 std::cout<<"Drawing will start with the following parameter:\n";
                 std::cout<<"\n";
                 std::cout<<"Number of lines: "<<NUMBER_OF_LINES<<"\n";
@@ -790,13 +824,11 @@ int main(int argc, char *argv[]){
                 std::cout<<"Auto save: "<<AUTO_SAVE<<"\n";
                 std::cout<<"Number of pixels on one side: "<<ROW_SIZE<<"\n\n";
                 std::cout<< "Press enter to start or q to quit ";
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                int c = std::cin.get();
 
+                char c = std::cin.get();
                 if(c == 'q'){
                     break;
                 }
-
 
 
                 // CImg live displaynek a masik resze itt van deklaralva hogy csak akkor jelenjen meg amikor a rajzolas elindult
@@ -898,9 +930,9 @@ int main(int argc, char *argv[]){
                 delete[] CreatedPicture;
 
                 std::cout<<"\nDrawing finished, press enter to continue....";
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                 std::cin.get();
                 break;
+
             }
 
             case 4:{
