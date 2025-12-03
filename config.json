@@ -5,6 +5,7 @@
   "black line intensity": 10.0,
   "white line intensity": 10.0,
   "file name": "Chess.jpg",
-  "auto save": false,
+  "auto save picture": true,
+  "auto save nail order": true,
   "pixels on one side": 700
 }

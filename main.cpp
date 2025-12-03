@@ -20,6 +20,8 @@
 //Compile: g++ main.cpp -o progname -std=c++17 -lpthread -lX11 -lm
 
 
+//egyedi azonosito a fajl nevekhez
+std::string TimeForFilename;
 
 
 // ha a felhasznalo nem ad meg kezdo informaciokat akkor default parameterek beallitasa
@@ -32,14 +34,21 @@ float BLACK_LINE_INTENSITY = 10.0f;
 float WHITE_LINE_INTENSITY = 10.0f;
 std::string FILE_NAME =  "Chess.jpg";
 std::string FIRST_COLOR = "b";
-bool AUTO_SAVE = false;
+bool AUTO_SAVE_PICTURE = false;
+bool AUTO_SAVE_NAIL_ORDER = false;
 
 
+// ez a fugveny a kesobbiekben a mentett fajlok nevehez general ido stringet
+std::string GenerateTimestampedFilenam() {
 
+    auto t = std::time(nullptr); // aktualis ido lekerese
+    auto tm = *std::localtime(&t); // aktualis ido helyi idore konvertalasa
 
-//A CImg display-re egy globális valtozo, ez jeleniti meg a live, frissulo nezetet a kirajzolasnak.
-cimg_library::CImg<unsigned char>disp_img(COL_SIZE,ROW_SIZE,1,1,0);
+    std::ostringstream oss;
 
+    oss <<std::put_time(&tm, "%Y-%m-%d_%H-%M-%S"); // file name formazas
+    return oss.str();
+}
 
 
 
@@ -196,10 +205,10 @@ void SHOW(PIXEL**& Picture){
         }
 
             // auto save funkcio, ha be van kapcsolva automatikusan ment a kepet, ezt a user allitja be
-            if(AUTO_SAVE == true){
+            if(AUTO_SAVE_PICTURE == true){
                 // 1080 x 1080 pixel save
                 cimg_library::CImg<unsigned char> resized_default_save = gray_img.get_resize(ROW_SIZE,COL_SIZE);
-                resized_default_save.save("output.jpg");
+                resized_default_save.save(("OutputPicture"+TimeForFilename+".jpg").c_str());
             }
         }
 }
@@ -431,7 +440,8 @@ void UpdateDisplay(PIXEL**& Picture_P, cimg_library::CImg<unsigned char>& disp_i
 void CalculateBlackLines(
     NAIL &starter_P, NAIL &cur_nail_P, NAIL &prev_nail_P, std::vector<PIXEL>& Originalline_P,
     std::vector<NAIL>&Nails_P,std::vector<PIXEL>& CreatedLine_P, PIXEL**& OriginalPicture_P,
-    PIXEL**& CreatedPicture_P, float &black_lines_P,cimg_library::CImgDisplay& display_P){
+    PIXEL**& CreatedPicture_P, float &black_lines_P,cimg_library::CImgDisplay& display_P,
+    std::vector<std::pair<char, int>>& NailNumberLog_P, cimg_library::CImg<unsigned char>&disp_img){
 
 
         std::vector<std::pair<float, char>> errors; // vektor a hiba ertekek tarolasara
@@ -477,6 +487,10 @@ void CalculateBlackLines(
                 Draw_Black_Line_To_Picture(CreatedLine_P, CreatedPicture_P);
                 UpdateDisplay(CreatedPicture_P, disp_img, display_P);
                 cimg_library::cimg::wait(1);
+
+                // adding current nail to Log
+                NailNumberLog_P.push_back({'b',cur_nail_P.NailNumber});
+
                 // program emlekezetenek frissitese
                 prev_nail_P = cur_nail_P;
                 cur_nail_P = Nails_P[nail_number_for_errors[index_of_smallest_error]];
@@ -499,7 +513,8 @@ void CalculateBlackLines(
 void CalculateWhiteLines(
     NAIL &starter_P, NAIL &cur_nail_P, NAIL &prev_nail_P, std::vector<PIXEL>& Originalline_P,
     std::vector<NAIL>&Nails_P,std::vector<PIXEL>& CreatedLine_P, PIXEL**& OriginalPicture_P,
-    PIXEL**& CreatedPicture_P, float &black_lines_P, cimg_library::CImgDisplay& display_P){
+    PIXEL**& CreatedPicture_P, float &black_lines_P, cimg_library::CImgDisplay& display_P,
+    std::vector<std::pair<char, int>>& NailNumberLog_P, cimg_library::CImg<unsigned char>&disp_img){
 
 
         std::vector<std::pair<float, char>> errors;
@@ -541,6 +556,10 @@ void CalculateWhiteLines(
                 Draw_White_line_To_Picture(CreatedLine_P, CreatedPicture_P);
                 UpdateDisplay(CreatedPicture_P, disp_img, display_P);
                 cimg_library::cimg::wait(1);
+
+                //adding current nail to log
+                NailNumberLog_P.push_back({'w', cur_nail_P.NailNumber});
+
                 prev_nail_P = cur_nail_P;
                 cur_nail_P = Nails_P[nail_number_for_errors[index_of_smallest_error]];
                 Originalline_P.clear();
@@ -593,7 +612,8 @@ void ReadJson(){
     BLACK_LINE_INTENSITY = j["black line intensity"];
     WHITE_LINE_INTENSITY = j["white line intensity"];
     FILE_NAME = j["file name"];
-    AUTO_SAVE = j["auto save"];
+    AUTO_SAVE_PICTURE = j["auto save picture"];
+    AUTO_SAVE_NAIL_ORDER = j["auto save nail order"];
     ROW_SIZE = j["pixels on one side"];
     COL_SIZE = j["pixels on one side"];
 
@@ -613,6 +633,8 @@ struct ThreadArgs {
     PIXEL** CreatedPicture;
     float* black_lines;
     cimg_library::CImgDisplay* display;
+    std::vector<std::pair<char, int>>* NailNumberLog;
+    cimg_library::CImg<unsigned char>*disp_img;
 };
 
 
@@ -623,22 +645,40 @@ void* Thread_Draw(void* arg){
     if(FIRST_COLOR == "b"){
         CalculateBlackLines(*a->starter, *a->cur_nail, *a->prev_nail,
                             *a->Originalline, *a->Nails, *a->CreatedLine,
-                            a->OriginalPicture, a->CreatedPicture, *a->black_lines, *a->display);
+                            a->OriginalPicture, a->CreatedPicture, *a->black_lines,
+                            *a->display,*a->NailNumberLog, *a->disp_img);
         CalculateWhiteLines(*a->starter, *a->cur_nail, *a->prev_nail,
                             *a->Originalline, *a->Nails, *a->CreatedLine,
-                            a->OriginalPicture, a->CreatedPicture, *a->black_lines, *a->display);
+                            a->OriginalPicture, a->CreatedPicture, *a->black_lines,
+                            *a->display,*a->NailNumberLog,*a->disp_img);
     } else {
         CalculateWhiteLines(*a->starter, *a->cur_nail, *a->prev_nail,
                             *a->Originalline, *a->Nails, *a->CreatedLine,
-                            a->OriginalPicture, a->CreatedPicture, *a->black_lines, *a->display);
+                            a->OriginalPicture, a->CreatedPicture, *a->black_lines,
+                            *a->display,*a->NailNumberLog,*a->disp_img);
         CalculateBlackLines(*a->starter, *a->cur_nail, *a->prev_nail,
                             *a->Originalline, *a->Nails, *a->CreatedLine,
-                            a->OriginalPicture, a->CreatedPicture, *a->black_lines, *a->display);
+                            a->OriginalPicture, a->CreatedPicture, *a->black_lines,
+                            *a->display,*a->NailNumberLog,*a->disp_img);
     }
 
 
     return nullptr;
 }
+
+
+void Log_NailNumbers(std::vector<std::pair<char, int>>& NailNumbers){
+        std::ofstream file(("NailNumberLog"+TimeForFilename+".txt"));
+
+        file<<"Nail numbers:\n";
+        for(const auto&NailNumber: NailNumbers){
+            file<<NailNumber.first<<" "<<NailNumber.second<<"\n";
+        }
+
+        file.close();
+}
+
+
 
 
 
@@ -673,14 +713,15 @@ int main(int argc, char *argv[]){
                 int option2 = 0;
                 while(option2 !=9){
                     UI_ClearTerminal();
-                    std::cout<<"|1| Set the number of connections (recomended: 1-15000)\n";
-                    std::cout<<"|2| Set the ratio of black and white lines\n";
-                    std::cout<<"|3| Set the first color\n";
-                    std::cout<<"|4| Set the number of pixels on each side(e.g 500)\n";
-                    std::cout<<"|5| Set black line intensity\n";
-                    std::cout<<"|6| Set white line intensity\n";
-                    std::cout<<"|7| Set the name of source picture\n";
-                    std::cout<<"|8| Autosave\n";
+                    std::cout<<"|0| Set the number of connections (recomended: 1-15000)\n";
+                    std::cout<<"|1| Set the ratio of black and white lines\n";
+                    std::cout<<"|2| Set the first color\n";
+                    std::cout<<"|3| Set the number of pixels on each side(e.g 500)\n";
+                    std::cout<<"|4| Set black line intensity\n";
+                    std::cout<<"|5| Set white line intensity\n";
+                    std::cout<<"|6| Set the name of source picture\n";
+                    std::cout<<"|7| Autosave Created Picture\n";
+                    std::cout<<"|8| Autosave Nail Order\n";
                     std::cout<<"|9| Return\n";
 
                     std::cout << "Select: ";
@@ -692,7 +733,7 @@ int main(int argc, char *argv[]){
 
 
                     switch(option2){
-                        case 1:
+                        case 0:
 
                             UI_ClearTerminal();
                             GetValidInput(NUMBER_OF_LINES, "Please set a value(int, recomended range: 1-15000): ");
@@ -700,7 +741,7 @@ int main(int argc, char *argv[]){
                             std::cin.get();
                             break;
 
-                        case 2:
+                        case 1:
 
                             UI_ClearTerminal();
                             GetValidInput(RATIO,"Please set a ratio(e.g:0.7): " );
@@ -708,7 +749,7 @@ int main(int argc, char *argv[]){
                             std::cin.get();
                             break;
 
-                        case 3:{
+                        case 2:{
                             UI_ClearTerminal();
                             // Specifikus logika karakter ellenőrzésre
                             std::string colorInput;
@@ -733,7 +774,7 @@ int main(int argc, char *argv[]){
                             break;
 
                         }
-                        case 4:
+                        case 3:
 
                             UI_ClearTerminal();
                             GetValidInput(ROW_SIZE, "Please set the pixel count(e.g:500): ");
@@ -742,7 +783,7 @@ int main(int argc, char *argv[]){
                             std::cin.get();
                             break;
 
-                        case 5:
+                        case 4:
 
                             UI_ClearTerminal();
                             GetValidInput(BLACK_LINE_INTENSITY, "Please set the black line intensity(e.g 10.0): ");
@@ -750,7 +791,7 @@ int main(int argc, char *argv[]){
                             std::cin.get();
                             break;
 
-                        case 6:
+                        case 5:
 
                             UI_ClearTerminal();
                             GetValidInput(WHITE_LINE_INTENSITY, "Please set the white line intensity(e.g 10.0): ");
@@ -758,7 +799,7 @@ int main(int argc, char *argv[]){
                             std::cin.get();
                             break;
 
-                        case 7:
+                        case 6:
 
                             UI_ClearTerminal();
                             GetValidInput(FILE_NAME, "Please set the name of source picture: ");
@@ -766,18 +807,33 @@ int main(int argc, char *argv[]){
                             std::cin.get();
                             break;
 
-                        case 8:{
+                        case 7:{
                             UI_ClearTerminal();
                             std::string input;
-                            std::cout<<"Please set the auto save option(e.g t/f): ";
+                            std::cout<<"Please set the picture auto save option(e.g t/f): ";
                             std::cin>>input;
                             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
 
                             if(input == "t" || input == "true" || input == "True" || input == "T" || input == "TRUE"){
-                                AUTO_SAVE = true;
+                                AUTO_SAVE_PICTURE = true;
                             }
                             else{
-                                AUTO_SAVE = false;
+                                AUTO_SAVE_PICTURE = false;
+                            }
+                            break;
+                        }
+                        case 8:{
+                            UI_ClearTerminal();
+                            std::string input;
+                            std::cout<<"Please set the nail order auto save option(e.g t/f): ";
+                            std::cin>>input;
+                            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+                            if(input == "t" || input == "true" || input == "True" || input == "T" || input == "TRUE"){
+                                AUTO_SAVE_NAIL_ORDER = true;
+                            }
+                            else{
+                                AUTO_SAVE_NAIL_ORDER = false;
                             }
                             break;
                         }
@@ -800,11 +856,12 @@ int main(int argc, char *argv[]){
                 std::cout<<"Black line intensity: "<<BLACK_LINE_INTENSITY<<"\n";
                 std::cout<<"White Line intensity: "<<WHITE_LINE_INTENSITY<<"\n";
                 std::cout<<"File name: "<<FILE_NAME<<"\n";
-                std::cout<<"Auto save: "<<AUTO_SAVE<<"\n";
+                std::cout<<"Auto save picture: "<<AUTO_SAVE_PICTURE<<"\n";
+                std::cout<<"Auto save nail order: "<< AUTO_SAVE_NAIL_ORDER<<"\n";
                 std::cout<<"Number of pixels on one side: "<<ROW_SIZE<<"\n";
                 std::cout<< "Press enter to continue....";
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                 std::cin.get();
+
 
                 break;
             }
@@ -821,7 +878,8 @@ int main(int argc, char *argv[]){
                 std::cout<<"Black line intensity: "<<BLACK_LINE_INTENSITY<<"\n";
                 std::cout<<"White Line intensity: "<<WHITE_LINE_INTENSITY<<"\n";
                 std::cout<<"File name: "<<FILE_NAME<<"\n";
-                std::cout<<"Auto save: "<<AUTO_SAVE<<"\n";
+                std::cout<<"Auto save picture: "<<AUTO_SAVE_PICTURE<<"\n";
+                std::cout<<"Auto save nail order: "<<AUTO_SAVE_NAIL_ORDER<<"\n";
                 std::cout<<"Number of pixels on one side: "<<ROW_SIZE<<"\n\n";
                 std::cout<< "Press enter to start or q to quit ";
 
@@ -831,13 +889,19 @@ int main(int argc, char *argv[]){
                 }
 
 
+                //A CImg display-re egy globális valtozo, ez jeleniti meg a live, frissulo nezetet a kirajzolasnak.
+                cimg_library::CImg<unsigned char>disp_img(COL_SIZE,ROW_SIZE,1,1,0);
+
                 // CImg live displaynek a masik resze itt van deklaralva hogy csak akkor jelenjen meg amikor a rajzolas elindult
                 cimg_library::CImgDisplay display(disp_img,"Live view");
 
+                TimeForFilename = GenerateTimestampedFilenam();
 
                 std::vector<PIXEL> Originalline; // az eredeti kepen szereplo vonal definialas
                 std::vector<PIXEL> CreatedLine; // a krealt kepen szereplo vonal definialas
                 std::vector<NAIL> Nails(COL_SIZE*4); // a szogeket tarolo vector definialas
+
+                std::vector<std::pair<char, int>> NailNumberLog;
 
 
                 //az eredeti kep pixelei matrixos formaban
@@ -883,6 +947,8 @@ int main(int argc, char *argv[]){
                 args.CreatedPicture = CreatedPicture;
                 args.black_lines = &black_lines;
                 args.display = &display;
+                args.NailNumberLog = &NailNumberLog;
+                args.disp_img = &disp_img;
 
                 // thread letrehozasa
                 pthread_t draw_thread;
@@ -928,6 +994,8 @@ int main(int argc, char *argv[]){
                 }
                 delete[] OriginalPicture;
                 delete[] CreatedPicture;
+
+                Log_NailNumbers(NailNumberLog);
 
                 std::cout<<"\nDrawing finished, press enter to continue....";
                 std::cin.get();
