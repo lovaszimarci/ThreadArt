@@ -51,16 +51,21 @@ std::string GenerateTimestampedFilenam() {
 }
 
 
-
+int steps = 0;
+pthread_mutex_t steps_m = PTHREAD_MUTEX_INITIALIZER;
 int progress = 0; // a kirajzolas kozbeni progress bar ertekenek alapja
 pthread_mutex_t progress_m = PTHREAD_MUTEX_INITIALIZER;
 // mivel a kirajzolas kulon thread ezert mutexel van kezelve a progress ertek frissitese es olvasasa
 
 // progress bar ertek frissitesere szolgalo fuggveny, a rajzolo thread foja hasznalni
-void UpdateProgress(int value){
+void UpdateProgress(){
+
+    pthread_mutex_lock(&steps_m);
+    steps= steps+1;
+    pthread_mutex_unlock(&steps_m);
 
     pthread_mutex_lock(&progress_m);
-    progress = value;
+    progress = (int)( ( (float)steps / NUMBER_OF_LINES ) * 100 );
     pthread_mutex_unlock(&progress_m);
 
 }
@@ -503,8 +508,7 @@ void CalculateBlackLines(
                 nail_number_for_errors.clear();
 
                 // a progress bar ertekenek frissitese(mutex hasznalataval)
-                int percent = ((i+1)*100) / NUMBER_OF_LINES;
-                UpdateProgress(percent);
+                UpdateProgress();
             }
 
     }
@@ -569,8 +573,8 @@ void CalculateWhiteLines(
                 CreatedLine_P.clear();
                 errors.clear();
                 nail_number_for_errors.clear();
-                int percent = ((i+black_lines_P+1)*100) / NUMBER_OF_LINES;
-                UpdateProgress(percent);
+
+                UpdateProgress();
 
         }
     }
@@ -871,6 +875,13 @@ int main(int argc, char *argv[]){
             case 3:{
 
                 // itt valosul meg a rajzolo resze a programnak
+                pthread_mutex_lock(&steps_m);
+                steps = 0;
+                pthread_mutex_unlock(&steps_m);
+
+                pthread_mutex_lock(&progress_m);
+                progress = 0;
+                pthread_mutex_unlock(&progress_m);
 
                 UI_ClearTerminal();
                 std::cout<<"Drawing will start with the following parameter:\n";
@@ -976,10 +987,10 @@ int main(int argc, char *argv[]){
                             else std::cout << " ";
                         }
                         std::cout << "] " << local_progress << "%" << std::flush;
-                        if(progress >= 99){
+                        if(progress >= 100){
                             break;
                         }
-                        usleep(100);
+                        usleep(100000);
                     }
 
                     // szal megvarasa
@@ -998,7 +1009,9 @@ int main(int argc, char *argv[]){
                 delete[] OriginalPicture;
                 delete[] CreatedPicture;
 
-                Log_NailNumbers(NailNumberLog);
+                if(AUTO_SAVE_NAIL_ORDER == true){
+                    Log_NailNumbers(NailNumberLog);
+                }
 
                 std::cout<<"\nDrawing finished, press enter to continue....";
                 std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
