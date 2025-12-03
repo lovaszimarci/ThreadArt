@@ -1,5 +1,5 @@
-#include "CImg.h"
-#include "json.hpp"
+#include "includes/CImg.h"
+#include "includes/json.hpp"
 #include <X11/X.h>
 #include <algorithm>
 #include <climits>
