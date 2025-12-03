@@ -4,6 +4,7 @@
   "first color": "b",
   "black line intensity": 10.0,
   "white line intensity": 10.0,
-  "file name": "example.jpg",
-  "auto save": false
+  "file name": "Chess.jpg",
+  "auto save": false,
+  "pixels on one side": 700
 }
