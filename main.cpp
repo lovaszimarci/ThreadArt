@@ -489,8 +489,9 @@ void CalculateBlackLines(
                 cimg_library::cimg::wait(1);
 
                 // adding current nail to Log
+                if(AUTO_SAVE_NAIL_ORDER == true){
                 NailNumberLog_P.push_back({'b',cur_nail_P.NailNumber});
-
+                }
                 // program emlekezetenek frissitese
                 prev_nail_P = cur_nail_P;
                 cur_nail_P = Nails_P[nail_number_for_errors[index_of_smallest_error]];
@@ -558,7 +559,9 @@ void CalculateWhiteLines(
                 cimg_library::cimg::wait(1);
 
                 //adding current nail to log
+                if(AUTO_SAVE_NAIL_ORDER == true){
                 NailNumberLog_P.push_back({'w', cur_nail_P.NailNumber});
+                }
 
                 prev_nail_P = cur_nail_P;
                 cur_nail_P = Nails_P[nail_number_for_errors[index_of_smallest_error]];
@@ -998,6 +1001,7 @@ int main(int argc, char *argv[]){
                 Log_NailNumbers(NailNumberLog);
 
                 std::cout<<"\nDrawing finished, press enter to continue....";
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                 std::cin.get();
                 break;
 
