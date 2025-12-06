@@ -2,10 +2,10 @@
   "number of lines": 5000,
   "ratio of black and white lines": 0.85,
   "first color": "b",
-  "black line intensity": 10.0,
+  "black line intensity": 20.0,
   "white line intensity": 10.0,
   "file name": "Chess.jpg",
   "auto save picture": true,
   "auto save nail order": true,
-  "pixels on one side": 700
+  "pixels on one side": 500
 }
