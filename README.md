@@ -18,7 +18,7 @@ A program az alábbi funkciókkal fog rendelkezni:
     - A kész kép felbontásának állítása, ez változtatja a szögek mennyiségét is
 * Rajzolás közbeni live kijelző a képről.
 * Progress bar a rajzolás közben.
-* A kreált kép mentése.
+* A kreált kép mentése vektorgrafikus és jpg formátumban is.
 * A szögek sorrendjének lementése, ha fizikálisan meg akarja csinálni valaki a képet.
 
 # Megvalósított program
