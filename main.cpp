@@ -104,6 +104,65 @@ void Index_to_Coordinate(int &row, int& col, PIXEL &p){
 
 }
 
+void SaveToSVG(
+    const std::vector<std::pair<char, int>>& nail_log, const std::vector<NAIL>& nails) {
+
+    std::string full_filename = (GenerateTimestampedFilenam() + ".svg");
+    std::ofstream svgFile(full_filename);
+
+    if (!svgFile.is_open()) {
+        std::cout << "Hiba: Nem sikerult megnyitni a fajlt irasra: " << full_filename << "\n";
+        return;
+    }
+
+    // SVG fejlec
+    svgFile << "<svg xmlns=\"http://www.w3.org/2000/svg\" "
+            << "viewBox=\"0 0 " << COL_SIZE << " " << ROW_SIZE << "\" "
+            << "width=\"" << COL_SIZE << "\" height=\"" << ROW_SIZE << "\">\n";
+
+    // Feher hatter (fontos, hogy legyen mihez kepest fehernek lennie a vonalnak)
+    svgFile << "<rect width=\"100%\" height=\"100%\" fill=\"white\"/>\n";
+
+    // Opacitas kiszamitasa (3, 8 csak magic numberek amivel jobban meg a szinerosseg skalazas)
+    double black_opacity = (double)(BLACK_LINE_INTENSITY * 3) / 255.0;
+    double white_opacity = (double)(WHITE_LINE_INTENSITY * 8) / 255.0;
+
+    // Vonalak csoportositasa
+    svgFile << "<g stroke-width=\"0.5\" fill=\"none\">\n";
+
+    int prev_nail_idx = STARTER_NAIL;
+
+    for (const auto& step : nail_log) {
+        int current_nail_idx = step.second;
+
+            // koordinatak lekerdezese
+            int x1 = nails[prev_nail_idx].p.index_y;
+            int y1 = nails[prev_nail_idx].p.index_x;
+            int x2 = nails[current_nail_idx].p.index_y;
+            int y2 = nails[current_nail_idx].p.index_x;
+
+            // Szinek es opacitas beallitasa a tipus alapjan
+            std::string color = (step.first == 'b') ? "black" : "white";
+            double current_opacity = (step.first == 'b') ? black_opacity : white_opacity;
+
+            // Vonal kirajzolasa egyedi szinnel es opacitassal
+            svgFile << "<line x1=\"" << x1 << "\" y1=\"" << y1 << "\" "
+                    << "x2=\"" << x2 << "\" y2=\"" << y2 << "\" "
+                    << "stroke=\"" << color << "\" "
+                    << "stroke-opacity=\"" << current_opacity << "\" />\n";
+
+        prev_nail_idx = current_nail_idx;
+    }
+
+    svgFile << "</g>\n";
+    svgFile << "</svg>";
+
+    svgFile.close();
+    std::cout << "SVG mentve!\n";
+}
+
+
+
 // ez az algoritmus szamitja ki azt hogy melyik vonal behuzasaval ter el legkevesbe a krealt kep az eredeti keptol
 // ez az ertek az error, minel kisebb annal jobb, a rendes behuzasoknal mindig a legkisebb hibaval rendelkezo vonalat huzza be az algoritmus
 // ez a hibaszamitas a fekete vonalak behuzasara lett megkrealva, a testvere a feher vonalak hiba erteket keresi
@@ -600,6 +659,7 @@ void GetValidInput(T& variable, const std::string& prompt){
 
 
 
+
 // ez egy ui fugveny amely torli a terminalban az eddig leirt dolgokat
 void UI_ClearTerminal(){
     std::cout << "\033[2J\033[H";
@@ -684,6 +744,7 @@ void Log_NailNumbers(std::vector<std::pair<char, int>>& NailNumbers){
 
         file.close();
 }
+
 
 
 
@@ -1011,6 +1072,10 @@ int main(int argc, char *argv[]){
 
                 if(AUTO_SAVE_NAIL_ORDER == true){
                     Log_NailNumbers(NailNumberLog);
+
+                }
+                if(AUTO_SAVE_PICTURE == true){
+                    SaveToSVG(NailNumberLog, Nails);
                 }
 
                 std::cout<<"\nDrawing finished, press enter to continue....";
