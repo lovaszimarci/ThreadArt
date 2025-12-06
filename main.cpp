@@ -553,7 +553,7 @@ void CalculateBlackLines(
                 cimg_library::cimg::wait(1);
 
                 // adding current nail to Log
-                if(AUTO_SAVE_NAIL_ORDER == true){
+                if(AUTO_SAVE_NAIL_ORDER == true || AUTO_SAVE_PICTURE == true){
                 NailNumberLog_P.push_back({'b',cur_nail_P.NailNumber});
                 }
                 // program emlekezetenek frissitese
@@ -622,7 +622,7 @@ void CalculateWhiteLines(
                 cimg_library::cimg::wait(1);
 
                 //adding current nail to log
-                if(AUTO_SAVE_NAIL_ORDER == true){
+                if(AUTO_SAVE_NAIL_ORDER == true || AUTO_SAVE_PICTURE == true){
                 NailNumberLog_P.push_back({'w', cur_nail_P.NailNumber});
                 }
 
