@@ -33,12 +33,13 @@ A programot fordítani a következő parancsal lehet: g++ main.cpp -o ThreadArt 
 A program 2 külön külső header only könyvtárat használ amelyek megtalálhatóak az includes mappában. Az egyik a CImg, ez a képek pixeleinek gray scale értékét segít feldolgozni valamint megjeleníteni a képeket. A másik pedig nlohman json kezelő könyvtára.
 
 CImg: https://cimg.eu/
+
 Json könyvtár: https://github.com/nlohmann/json
 
 
 
 **Bemutató videó URL:**
-https://drive.google.com/file/d/1FNXHpt_IywrH0cXlFYrP1SmmPU1sKL0w/view?usp=drive_link
+https://drive.google.com/file/d/140gVwBcwe25RetDgpjLRmLyDgyadU96i/view?usp=sharing
 
 # Tapasztalatok
 A program megírása közben nagyon sok tapasztalatot gyűjtöttem a számítógépes grafikáról, rájöttem arra hogy amit alapnak vesz az ember pl egy sima vonalat két pont között a képernyőn azt valójában elég nehézkes megvalósítani, a vonalhoz például a Bresenham algoritmust használtam amely megmutatja egy pixelmátrixban hogy melyik pixelek alkotják a vonalat. Tapasztalatot gyűjtöttem még a párhuzamos programozásból a progress bar megvalósítása közben, ez a terület nekem teljesen új volt mivel még nem tanultam más tárgyból, ez volt az első találkozásom vele. Amit másképpen valósítanék meg, hogy elősször több kutatómunkát és tervezést csinálnék még mielőtt akár egy sor programot is írnék, sajnos ez a hiba nagyon sok újratervezést eredményezett, nyilván nem lehet mindent előre tudni és mindenre számítani de kevesebb lett volna a váratlanul felbukkanó probléma. Ilyen volt például a pixelek indexelésének megvalósítása mátrixos és koordinátarendszeres formában, ahol egy kép pixeleiről egy koordinátarendszer első kvadránsában gondolkodtam de mátrix elhelyezéssel kelett indexelnem (ezt részletezem a kódom kommentjében).
