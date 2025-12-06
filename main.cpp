@@ -125,7 +125,7 @@ void SaveToSVG(
 
     // Opacitas kiszamitasa (3, 8 csak magic numberek amivel jobban meg a szinerosseg skalazas)
     double black_opacity = (double)(BLACK_LINE_INTENSITY * 3) / 255.0;
-    double white_opacity = (double)(WHITE_LINE_INTENSITY * 8) / 255.0;
+    double white_opacity = (double)(WHITE_LINE_INTENSITY * 6) / 255.0;
 
     // Vonalak csoportositasa
     svgFile << "<g stroke-width=\"0.5\" fill=\"none\">\n";
